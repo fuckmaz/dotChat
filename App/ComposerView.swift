@@ -42,6 +42,9 @@ struct ComposerView: View {
                                onSend: { model.send() }, onChange: { model.draftChanged() },
                                onFiles: { urls in Task { await model.addAttachments(urls) } },
                                onImage: { model.addPastedImage($0) })
+                    // A different account or room must never inherit an active
+                    // input-method composition, even when both drafts are empty.
+                    .id(model.session?.conversationKey)
                     .frame(height: min(max(editorHeight, 26), 152))
                     .accessibilityIdentifier("messageComposer")
 
@@ -123,7 +126,13 @@ private struct NativeComposer: NSViewRepresentable {
     func updateNSView(_ scroll: NSScrollView, context: Context) {
         guard let editor = scroll.documentView as? ComposerTextView else { return }
         context.coordinator.parent = self
-        if editor.string != text { editor.string = text }
+        // Marked text can be ahead of the binding while an input method is
+        // composing. Only an actual model edit may replace it during a refresh.
+        if editor.string != text,
+           !editor.hasMarkedText() || text != context.coordinator.lastModelText {
+            editor.string = text
+        }
+        context.coordinator.lastModelText = text
         editor.placeholder = placeholder
         editor.onSend = onSend; editor.onFiles = onFiles; editor.onImage = onImage
         editor.needsDisplay = true
@@ -136,10 +145,15 @@ private struct NativeComposer: NSViewRepresentable {
     @MainActor final class Coordinator: NSObject, NSTextViewDelegate {
         var parent: NativeComposer
         var lastFocus: UUID?
-        init(_ parent: NativeComposer) { self.parent = parent }
+        var lastModelText: String
+        init(_ parent: NativeComposer) {
+            self.parent = parent
+            lastModelText = parent.text
+        }
         func textDidChange(_ notification: Notification) {
             guard let editor = notification.object as? ComposerTextView else { return }
             parent.text = editor.string
+            lastModelText = editor.string
             parent.onChange()
             measure(editor)
             editor.needsDisplay = true
@@ -157,7 +171,7 @@ private struct NativeComposer: NSViewRepresentable {
 }
 
 @MainActor
-private final class ComposerTextView: NSTextView {
+final class ComposerTextView: NSTextView {
     var onSend: (() -> Void)?
     var onFiles: (([URL]) -> Void)?
     var onImage: ((Data) -> Void)?
@@ -170,7 +184,13 @@ private final class ComposerTextView: NSTextView {
         } else { super.keyDown(with: event) }
     }
     override func paste(_ sender: Any?) {
-        let board = NSPasteboard.general
+        if !pasteAttachment(from: .general) { super.paste(sender) }
+    }
+
+    /// Keep attachment routing independent of the system clipboard so it can be
+    /// verified with a private pasteboard. Plain text retains NSTextView's paste.
+    @discardableResult
+    func pasteAttachment(from board: NSPasteboard) -> Bool {
         if let urls = board.readObjects(forClasses: [NSURL.self], options: [.urlReadingFileURLsOnly: true]) as? [URL], !urls.isEmpty {
             onFiles?(urls)
         } else if let data = board.data(forType: .png) {
@@ -178,7 +198,8 @@ private final class ComposerTextView: NSTextView {
         } else if let tiff = board.data(forType: .tiff), let image = NSBitmapImageRep(data: tiff),
                   let png = image.representation(using: .png, properties: [:]) {
             onImage?(png)
-        } else { super.paste(sender) }
+        } else { return false }
+        return true
     }
     override func draw(_ dirtyRect: NSRect) {
         super.draw(dirtyRect)

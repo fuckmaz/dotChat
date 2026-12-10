@@ -26,22 +26,27 @@ Updated: 2026-12-10.
 - Phase 5: a clean local clone of implementation commit `53dfb01d4ba18959a7a5e6c4f2e1e3dfa72f57f5` built Release successfully with `./scripts/build.sh Release`; log: `/tmp/dotchat-clean-build.log`.
 - Phase 5: private GitHub repository [fuckmaz/dotChat](https://github.com/fuckmaz/dotChat) created and privacy verified before pushing source; GitHub recognizes the MIT license.
 - Phase 5: [GitHub Actions run 48469150681](https://github.com/fuckmaz/dotChat/actions/runs/48469150681) passed all 25 core tests, all 12 native state/render tests, and the unsigned Release build on Xcode 27.2 / Swift 6.4.2. The tested revision is `4100199a0c793f7859ab7fbcbd195ccd0dbee5eb`; the final evidence update changes documentation only.
+- Phase 3/5 continuation: fixed a reproduced composer defect where an unrelated SwiftUI refresh discarded active input-method composition. The editor now distinguishes binding changes from an unchanged draft and resets when the conversation identity changes, preventing composition from crossing accounts or rooms.
+- Phase 3/5 continuation: 12 native composer component tests pass for Return/keypad Return, Shift–Return, send suppression during marked input, composition preservation and commit, explicit draft replacement, conversation isolation, accessibility metadata/focus, multiline growth/scrolling, file/PNG/TIFF paste precedence, and plain-text selection replacement. Tests use synthetic services, direct native component calls, and private pasteboards. They do not establish interactive input-method or VoiceOver acceptance.
+- Phase 5 continuation: all 25 core tests and all 24 native state/render/component tests passed locally on 2026-12-10 at 12:21 CET. Full light/dark native renders were visually reviewed. Logs: `/tmp/dotchat-core-current.log`, `/tmp/dotchat-native-current.log`; native result: `.build/xcode/Logs/Test/Test-dotChat-2026.12.10_12-21-29-+0100.xcresult`. No test-host crash occurred in these runs; the earlier intermittent crash remains undiagnosed.
+- Phase 5 continuation: Release packaging passed after the composition fix; the extracted archive passed ZIP CRC, SHA-256, strict/deep ad-hoc signature, arm64, and absence-of-test-bundle checks. The new package has not received an interactive launch check.
 
 ## Outstanding
 
 - Installed Dock appearance checks for the compiled default/dark app icon.
 - Interactive main-window acceptance with a real account and visual cross-check in an official ChatGPT client. Swift runtime checks and native render tests do not establish this.
-- Keyboard shortcuts, input-method composition, VoiceOver, file panels, drag/drop, paste, Quick Look, increased contrast, and reduced motion acceptance.
+- Interactive keyboard shortcuts, real input-method candidate confirmation, VoiceOver, file panels, drag/drop, system paste, Quick Look, increased contrast, and reduced motion acceptance. The component tests above cover only their explicitly listed native paths.
 
 ## Verified local development artifact
 
-- Archive: `artifacts/dotChat-0.1.0-macOS-arm64.zip` (2,731,871 bytes).
-- SHA-256: `45d000d15c451b5925a6744db112b3d797ac436d103784a1f81e463a6570027e`.
-- Build/package log: `/tmp/dotchat-release-package.log`.
+- Archive: `artifacts/dotChat-0.1.0-macOS-arm64.zip` (2,732,600 bytes; rebuilt with the composition fix).
+- SHA-256: `492b5f978734e9e1367bf06896496200156eaceb36005af7b4bbeaef341ef40e`.
+- Build/package log: `/tmp/dotchat-package-current.log`.
 - Ad-hoc signature verifies; Developer ID signing and notarization are deferred.
 
-Native computer-use automation was unavailable because its Sky native pipe failed
-to start. This is recorded as a verification limitation; no manual UI, official
+Native computer-use automation was retried on 2026-12-10 at 12:21 CET. App
+discovery timed out, and direct app access returned `Sky Computer Use native pipe
+startup failed`. This remains a verification limitation; no manual UI, official
 client, or Dock acceptance is claimed.
 
 The native implementation and private development-build delivery are complete.

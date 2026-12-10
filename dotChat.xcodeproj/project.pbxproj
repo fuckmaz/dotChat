@@ -16,6 +16,7 @@
 		79F97AACF149A29C1CBB79E1 /* Markdown in Frameworks */ = {isa = PBXBuildFile; productRef = CA0C5A34D073129DCE6FF144 /* Markdown */; };
 		847D573D48AFE0F7BA1FB5E1 /* ChatViewModel.swift in Sources */ = {isa = PBXBuildFile; fileRef = 325629CFAEAED155AADB52ED /* ChatViewModel.swift */; };
 		9A0D05BFBA3AF1087ED60671 /* MarkdownMessageView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 3FC83E691AFFD7B4E03128AA /* MarkdownMessageView.swift */; };
+		9BCE435D3839DF6F9AC45510 /* ComposerAcceptanceTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 26D1E3E7F22106BD75262B96 /* ComposerAcceptanceTests.swift */; };
 		9CCB30869CAF62846C00EEDE /* DotChatApp.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9E830CFE6D9D7C7242FB80EC /* DotChatApp.swift */; };
 		A6C9A36ADD13B59F84320BCC /* ChatView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 092AE7B2A92AB7EB443E5A26 /* ChatView.swift */; };
 		AC9B02B5F7E37A4C077DC798 /* Codex-NOTICE.txt in Resources */ = {isa = PBXBuildFile; fileRef = AE9703F96B4AF7B5EB79FB35 /* Codex-NOTICE.txt */; };
@@ -40,6 +41,7 @@
 		092AE7B2A92AB7EB443E5A26 /* ChatView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ChatView.swift; sourceTree = "<group>"; };
 		092C618A8FB69FB85D731AB5 /* ChatViewModelTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ChatViewModelTests.swift; sourceTree = "<group>"; };
 		268D47E433C58C1C822F3850 /* SwiftMarkdown-LICENSE.txt */ = {isa = PBXFileReference; lastKnownFileType = text; path = "SwiftMarkdown-LICENSE.txt"; sourceTree = "<group>"; };
+		26D1E3E7F22106BD75262B96 /* ComposerAcceptanceTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ComposerAcceptanceTests.swift; sourceTree = "<group>"; };
 		325629CFAEAED155AADB52ED /* ChatViewModel.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ChatViewModel.swift; sourceTree = "<group>"; };
 		3FC83E691AFFD7B4E03128AA /* MarkdownMessageView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MarkdownMessageView.swift; sourceTree = "<group>"; };
 		4C89B7A1127A6B9FABE2C36F /* dotChat.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = dotChat.app; sourceTree = BUILT_PRODUCTS_DIR; };
@@ -108,6 +110,7 @@
 			isa = PBXGroup;
 			children = (
 				092C618A8FB69FB85D731AB5 /* ChatViewModelTests.swift */,
+				26D1E3E7F22106BD75262B96 /* ComposerAcceptanceTests.swift */,
 			);
 			path = AppTests;
 			sourceTree = "<group>";
@@ -265,6 +268,7 @@
 			buildActionMask = 2147483647;
 			files = (
 				CCCFD5C695CFD169A5F151C7 /* ChatViewModelTests.swift in Sources */,
+				9BCE435D3839DF6F9AC45510 /* ComposerAcceptanceTests.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};

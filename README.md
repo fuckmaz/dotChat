@@ -21,8 +21,10 @@ The native chat interface and Swift service integration are implemented. The
 Swift runtime has verified account identity, both avatars, paginated history,
 incoming live events, downloads, and a single labeled publication containing
 PNG, PDF, text, Markdown, and CSV attachments. Native state and rendering tests
-pass (25 core tests and 12 native app tests), and the extracted Release package
-passes signature and process-launch checks. Interactive keyboard, accessibility, and official-client checks remain
+pass (25 core tests and 24 native app tests). Composer checks cover keyboard routing,
+marked-text preservation, conversation isolation, and private-pasteboard handling.
+The rebuilt Release package passes integrity and signature checks; an earlier
+package also passed a process-launch check. Interactive keyboard, accessibility, and official-client checks remain
 open in the [verification tracker](docs/PROGRESS.md).
 
 The app stays focused on the conversation:
