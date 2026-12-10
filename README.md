@@ -96,8 +96,10 @@ synthetic services and do not require a ChatGPT login.
 
 GitHub Actions is configured for Xcode 27.2 on the `xcode-27` runner, running
 synthetic core and native-state tests and an unsigned Release build. CI does not
-contain ChatGPT credentials or run live messaging tests. Remote workflow
-execution is tracked separately from local verification.
+contain ChatGPT credentials or run live messaging tests. The
+[verified CI run](https://github.com/fuckmaz/dotChat/actions/runs/48469150681)
+passed all 25 core tests, all 12 native app tests, and the Release build; its
+tested revision is recorded in the [verification tracker](docs/PROGRESS.md).
 
 ## Authentication and compatibility
 
