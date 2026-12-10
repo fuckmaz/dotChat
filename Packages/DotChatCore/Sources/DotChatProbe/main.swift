@@ -6,6 +6,7 @@ actor ProbeEvents {
     var historyInvalidations = 0
     var incomingMessages = 0
     var workingUpdates = 0
+    var activityUpdates = 0
     var connected = false
     func record(_ event: DotEvent) {
         switch event {
@@ -13,13 +14,14 @@ actor ProbeEvents {
         case .historyInvalidated: historyInvalidations += 1
         case .message: incomingMessages += 1
         case .working: workingUpdates += 1
+        case .activity: activityUpdates += 1
         default: break
         }
     }
     func summary() -> String {
         let fields: [String: Any] = ["connected_event": connected, "connection_updates": connectionUpdates,
          "history_invalidations": historyInvalidations, "incoming_messages": incomingMessages,
-         "working_updates": workingUpdates]
+         "working_updates": workingUpdates, "activity_updates": activityUpdates]
         let data = (try? JSONSerialization.data(withJSONObject: fields, options: [.sortedKeys])) ?? Data("{}".utf8)
         return String(decoding: data, as: UTF8.self)
     }

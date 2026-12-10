@@ -36,19 +36,25 @@ Updated: 2026-12-10.
 - Version 0.1.1 (2): all 25 core tests and 27 native tests passed locally at 18:13 CET; Release build and packaging passed. Logs: `/tmp/dotchat-core-011.log`, `/tmp/dotchat-native-011.log`, `/tmp/dotchat-package-011.log`. Native result: `.build/xcode/Logs/Test/Test-dotChat-2026.12.10_18-13-45-+0100.xcresult`.
 - Version 0.1.1 (2): installed the archive's verified app at `/Applications/dotChat.app` (Programs/Programme in Finder). ZIP CRC, SHA-256, strict/deep ad-hoc signature, arm64, version/build, bundled icon/attribution, and absence-of-test-bundle checks passed. The installed executable stayed alive for 20 seconds in normal account mode, then only that smoke-test process was stopped. No UI interactions or sends were performed. Result: `/tmp/dotchat-installed-011-launch.json`. This verifies process survival, not a connected main window or interactive acceptance.
 - Version 0.1.1 (2): [GitHub Actions run 48601788654](https://github.com/fuckmaz/dotChat/actions/runs/48601788654) passed the core tests, native tests, and unsigned Release build for `03f91780fed2cd2b563efde1df84dbbbe12763f7`. The subsequent evidence update changes documentation only. Log: `/tmp/dotchat-ci-011.log`.
+- User acceptance: on 2026-12-10 the user confirmed that live chat with Dot works in the installed app and supplied a connected-window screenshot. The reported toolbar overflow issue is addressed below. This does not establish an official-client visual comparison or the remaining accessibility checks.
+- Version 0.1.2 (3): replaced the avatar-based account menu label with a compact native account symbol, hid the redundant disclosure indicator, and gave the account toolbar item high visibility priority. Native full-window renders at 820 px and the 560 px minimum width show the account control directly without the overflow submenu. Opening the live menu remains an interactive check.
+- Version 0.1.2 (3): added a persistent activity row above the composer and activity text in the toolbar status. Progress labels (including inline labels with `typing=false`), emoji, legacy typing/tool heartbeats, expiry, revision ordering, reply dismissal/continuations, history recovery, and account/disconnect resets are handled separately from the room's working state. Remote images are not loaded for activity labels. No progress is invented before a server event arrives.
+- Version 0.1.2 (3): changed the dark conversation background to nearly black with subtly lighter reply and composer surfaces. Light appearance is retained. Synthetic light/dark screenshots were refreshed and the minimum-width dark activity render was visually reviewed (`artifacts/screenshots/dark-activity-560.png`). No private screenshot or chat content was added to the repository.
+- Version 0.1.2 (3): all 33 core tests and 29 native tests passed locally; Release packaging passed. Logs: `/tmp/dotchat-core-012.log`, `/tmp/dotchat-native-012.log`, `/tmp/dotchat-package-012.log`; native result: `.build/xcode/Logs/Test/Test-dotChat-2026.12.10_18-36-03-+0100.xcresult`. A read-only probe connected, retrieved two distinct 20-message pages and both avatars, and received the live subscription event. No activity event arrived during its 15-second sample, so real active-Dot acceptance is still open. Probe log: `/tmp/dotchat-live-012.log`. No test message was sent.
+- Version 0.1.2 (3): installed the verified package at `/Applications/dotChat.app`; archive CRC/checksum, strict/deep signature, version/build, and absence-of-test-bundle checks passed. The previous installed bundle is retained under ignored `artifacts/previous-installed-0cbd2fd1bb414c5fb91c8d0af8fde6e7.app`. The user's existing process was left running and needs a quit/reopen to load 0.1.2; no new installed-process or interactive launch is claimed.
 
 ## Outstanding
 
 - Installed Dock appearance checks for the compiled default/dark app icon.
-- Interactive main-window acceptance with a real account and visual cross-check in an official ChatGPT client. Swift runtime checks and native render tests do not establish this.
+- After quit/reopen into 0.1.2: interactive account-menu and active-Dot progress checks; official-client visual cross-check. The user has confirmed live chat works in 0.1.1.
 - Interactive keyboard shortcuts, real input-method candidate confirmation, VoiceOver, file panels, drag/drop, system paste, Quick Look, increased contrast, and reduced motion acceptance. The component tests above cover only their explicitly listed native paths.
 
 ## Verified local development artifact
 
-- Installed app: `/Applications/dotChat.app`, version 0.1.1 (2).
-- Archive: `artifacts/dotChat-0.1.1-macOS-arm64.zip` (3,106,873 bytes).
-- SHA-256: `ab3a29f1fa8470e066c2401194131c37849acc2333d6ef9b00ecda7e356f7353`.
-- Build/package log: `/tmp/dotchat-package-011.log`.
+- Installed app: `/Applications/dotChat.app`, version 0.1.2 (3); quit/reopen the running app to load it.
+- Archive: `artifacts/dotChat-0.1.2-macOS-arm64.zip` (3,137,526 bytes).
+- SHA-256: `f912c9e3bd43694567b27e7d3f6764ce56760bb9ddab3837ca275d6eb0cb621b`.
+- Build/package log: `/tmp/dotchat-package-012.log`.
 - Ad-hoc signature verifies; Developer ID signing and notarization are deferred.
 
 Native computer-use automation was retried on 2026-12-10 at 18:09 CET. App
@@ -56,7 +62,7 @@ discovery timed out, and direct app access returned `Sky Computer Use native pip
 startup failed`. This remains a verification limitation; no manual UI, official
 client, or Dock acceptance is claimed.
 
-The 0.1.1 development build is installed and ready for user testing. Follow
+The 0.1.2 development build is installed and ready for user testing. Follow
 [the acceptance checklist](TESTING.md). The remaining interactive acceptance
 checks above stay open until their evidence is recorded. This is an ad-hoc
 development build, not a notarized release.

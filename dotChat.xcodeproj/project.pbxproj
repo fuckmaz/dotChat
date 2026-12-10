@@ -10,6 +10,8 @@
 		0B2F2F683A9A339A7CACF132 /* AvatarView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 816FAEF5B543B060286FF349 /* AvatarView.swift */; };
 		1718539053B73C9FA0A5DCA7 /* SettingsView.swift in Sources */ = {isa = PBXBuildFile; fileRef = C7CADE24CA1A115FA289ADF1 /* SettingsView.swift */; };
 		175228A269166DAB2754423D /* DotChatCore in Frameworks */ = {isa = PBXBuildFile; productRef = 1A9B6DAEB01D68C935A6611C /* DotChatCore */; };
+		1ED747AE83351FC7AA9E68CD /* ChatPalette.swift in Sources */ = {isa = PBXBuildFile; fileRef = D9DF44B62DD747C6AD3EF227 /* ChatPalette.swift */; };
+		2C60097D65BB799AB044D3DD /* DotActivityView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1AEACFD06F94AC22ACB830C6 /* DotActivityView.swift */; };
 		3B80D7E72B34893B5BCBB16F /* dotChatIcon.icon in Resources */ = {isa = PBXBuildFile; fileRef = F322DD4F735BA6692478FD99 /* dotChatIcon.icon */; };
 		3D0175C44E6FBC559CED558F /* SwiftMarkdown-LICENSE.txt in Resources */ = {isa = PBXBuildFile; fileRef = 268D47E433C58C1C822F3850 /* SwiftMarkdown-LICENSE.txt */; };
 		66BE7A536CF2AC514D954D8F /* DefaultDot-NOTICE.txt in Resources */ = {isa = PBXBuildFile; fileRef = 18C7D9DD53424679C1A9060A /* DefaultDot-NOTICE.txt */; };
@@ -43,6 +45,7 @@
 		092AE7B2A92AB7EB443E5A26 /* ChatView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ChatView.swift; sourceTree = "<group>"; };
 		092C618A8FB69FB85D731AB5 /* ChatViewModelTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ChatViewModelTests.swift; sourceTree = "<group>"; };
 		18C7D9DD53424679C1A9060A /* DefaultDot-NOTICE.txt */ = {isa = PBXFileReference; lastKnownFileType = text; path = "DefaultDot-NOTICE.txt"; sourceTree = "<group>"; };
+		1AEACFD06F94AC22ACB830C6 /* DotActivityView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DotActivityView.swift; sourceTree = "<group>"; };
 		268D47E433C58C1C822F3850 /* SwiftMarkdown-LICENSE.txt */ = {isa = PBXFileReference; lastKnownFileType = text; path = "SwiftMarkdown-LICENSE.txt"; sourceTree = "<group>"; };
 		26D1E3E7F22106BD75262B96 /* ComposerAcceptanceTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ComposerAcceptanceTests.swift; sourceTree = "<group>"; };
 		325629CFAEAED155AADB52ED /* ChatViewModel.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ChatViewModel.swift; sourceTree = "<group>"; };
@@ -55,6 +58,7 @@
 		A0DC37FCE98D195778A6B40E /* dotChatTests.xctest */ = {isa = PBXFileReference; explicitFileType = wrapper.cfbundle; includeInIndex = 0; path = dotChatTests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
 		AE9703F96B4AF7B5EB79FB35 /* Codex-NOTICE.txt */ = {isa = PBXFileReference; lastKnownFileType = text; path = "Codex-NOTICE.txt"; sourceTree = "<group>"; };
 		C7CADE24CA1A115FA289ADF1 /* SettingsView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SettingsView.swift; sourceTree = "<group>"; };
+		D9DF44B62DD747C6AD3EF227 /* ChatPalette.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ChatPalette.swift; sourceTree = "<group>"; };
 		E4D993A431C4C3EC1F96A627 /* MarkdownRenderingTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MarkdownRenderingTests.swift; sourceTree = "<group>"; };
 		F322DD4F735BA6692478FD99 /* dotChatIcon.icon */ = {isa = PBXFileReference; lastKnownFileType = wrapper.icon; path = dotChatIcon.icon; sourceTree = "<group>"; };
 		F54F8C07744E34FA1F2F0244 /* ComposerView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ComposerView.swift; sourceTree = "<group>"; };
@@ -125,9 +129,11 @@
 			isa = PBXGroup;
 			children = (
 				816FAEF5B543B060286FF349 /* AvatarView.swift */,
+				D9DF44B62DD747C6AD3EF227 /* ChatPalette.swift */,
 				092AE7B2A92AB7EB443E5A26 /* ChatView.swift */,
 				325629CFAEAED155AADB52ED /* ChatViewModel.swift */,
 				F54F8C07744E34FA1F2F0244 /* ComposerView.swift */,
+				1AEACFD06F94AC22ACB830C6 /* DotActivityView.swift */,
 				9E830CFE6D9D7C7242FB80EC /* DotChatApp.swift */,
 				3FC83E691AFFD7B4E03128AA /* MarkdownMessageView.swift */,
 				C7CADE24CA1A115FA289ADF1 /* SettingsView.swift */,
@@ -261,9 +267,11 @@
 			buildActionMask = 2147483647;
 			files = (
 				0B2F2F683A9A339A7CACF132 /* AvatarView.swift in Sources */,
+				1ED747AE83351FC7AA9E68CD /* ChatPalette.swift in Sources */,
 				A6C9A36ADD13B59F84320BCC /* ChatView.swift in Sources */,
 				847D573D48AFE0F7BA1FB5E1 /* ChatViewModel.swift in Sources */,
 				AD55F05AB572E3BA9FD4E14A /* ComposerView.swift in Sources */,
+				2C60097D65BB799AB044D3DD /* DotActivityView.swift in Sources */,
 				9CCB30869CAF62846C00EEDE /* DotChatApp.swift in Sources */,
 				9A0D05BFBA3AF1087ED60671 /* MarkdownMessageView.swift in Sources */,
 				1718539053B73C9FA0A5DCA7 /* SettingsView.swift in Sources */,
@@ -347,7 +355,7 @@
 				CODE_SIGNING_ALLOWED = NO;
 				CODE_SIGN_STYLE = Automatic;
 				COPY_PHASE_STRIP = NO;
-				CURRENT_PROJECT_VERSION = 2;
+				CURRENT_PROJECT_VERSION = 3;
 				DEBUG_INFORMATION_FORMAT = "dwarf-with-dsym";
 				ENABLE_APP_SANDBOX = NO;
 				ENABLE_HARDENED_RUNTIME = YES;
@@ -364,7 +372,7 @@
 				GENERATE_INFOPLIST_FILE = YES;
 				INFOPLIST_KEY_NSHumanReadableCopyright = "Copyright © 2026 maz";
 				MACOSX_DEPLOYMENT_TARGET = 27.0;
-				MARKETING_VERSION = 0.1.1;
+				MARKETING_VERSION = 0.1.2;
 				MTL_ENABLE_DEBUG_INFO = NO;
 				MTL_FAST_MATH = YES;
 				PRODUCT_NAME = "$(TARGET_NAME)";
@@ -464,7 +472,7 @@
 				CODE_SIGNING_ALLOWED = NO;
 				CODE_SIGN_STYLE = Automatic;
 				COPY_PHASE_STRIP = NO;
-				CURRENT_PROJECT_VERSION = 2;
+				CURRENT_PROJECT_VERSION = 3;
 				DEBUG_INFORMATION_FORMAT = dwarf;
 				ENABLE_APP_SANDBOX = NO;
 				ENABLE_HARDENED_RUNTIME = YES;
@@ -487,7 +495,7 @@
 				GENERATE_INFOPLIST_FILE = YES;
 				INFOPLIST_KEY_NSHumanReadableCopyright = "Copyright © 2026 maz";
 				MACOSX_DEPLOYMENT_TARGET = 27.0;
-				MARKETING_VERSION = 0.1.1;
+				MARKETING_VERSION = 0.1.2;
 				MTL_ENABLE_DEBUG_INFO = INCLUDE_SOURCE;
 				MTL_FAST_MATH = YES;
 				ONLY_ACTIVE_ARCH = YES;

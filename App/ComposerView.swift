@@ -5,6 +5,7 @@ import DotChatCore
 
 struct ComposerView: View {
     @Bindable var model: ChatViewModel
+    @Environment(\.colorScheme) private var colorScheme
     @State private var editorHeight: CGFloat = 26
     @State private var dropTargeted = false
 
@@ -60,7 +61,7 @@ struct ComposerView: View {
             }
         }
         .padding(12)
-        .background(.background, in: RoundedRectangle(cornerRadius: 18))
+        .background(ChatPalette.composer(colorScheme), in: RoundedRectangle(cornerRadius: 18))
         .overlay(RoundedRectangle(cornerRadius: 18).stroke(dropTargeted ? Color.accentColor : Color.primary.opacity(0.12), lineWidth: dropTargeted ? 2 : 1))
         .onDrop(of: [.fileURL, .png], isTargeted: $dropTargeted) { providers in
             for provider in providers {

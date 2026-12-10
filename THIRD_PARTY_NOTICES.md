@@ -31,7 +31,8 @@ The Swift Dot transport implementation is adapted from
 Apache License 2.0, at revision
 `a54d700dd8b59490c037d65884ffe90d2d7b7574`. The adaptation translates the Dot room,
 message, live-event, attachment, and app-server authentication behavior to Swift
-and adds dotChat's native application interfaces and local persistence.
+and adds dotChat's native application interfaces and local persistence. Ephemeral
+progress lease, revision, and reply-boundary behavior follows `tui/src/dot/typing.rs`.
 
 The complete pinned upstream license and notice are retained in
 `App/Resources/ThirdParty/Codex-LICENSE.txt` and

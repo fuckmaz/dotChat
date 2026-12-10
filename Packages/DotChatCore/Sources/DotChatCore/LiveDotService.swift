@@ -50,6 +50,8 @@ public actor LiveDotService: DotService {
     private var presenceRevision: Int?
     private var earlyActivity: [String: WireJSON] = [:]
     private var isWorking = false
+    private var activityTracker = DotActivityTracker()
+    private var inlineActivity: DotActivity?
     private var backendNotBefore: Date?
 
     public init(codexPath: String? = nil) {
@@ -120,7 +122,10 @@ public actor LiveDotService: DotService {
         if let before { query.append(URLQueryItem(name: "before", value: before)) }
         let page: WirePage = try await json(path: "messaging/rooms/\(context.session.dot.roomID)/messages",
                                             query: query, expected: context.session.account)
-        return MessagePage(messages: try page.items.map { try $0.domain(viewerID: context.session.user.id, dotMemberID: context.dotMemberID) },
+        let messages = try page.items.map { try $0.domain(viewerID: context.session.user.id, dotMemberID: context.dotMemberID) }
+        for message in messages { activityTracker.recoverUser(message) }
+        publishActivity()
+        return MessagePage(messages: messages,
                            olderCursor: page.prevCursor ?? (page.items.count == 20 ? page.items.first?.id : nil))
     }
     public func send(text: String, attachments: [UploadedAttachment], requestID: UUID) async throws -> Message {
@@ -136,7 +141,10 @@ public actor LiveDotService: DotService {
             let response: WireMessage = try await json(path: "messaging/rooms/\(context.session.dot.roomID)/messages",
                                                        method: "POST", body: body, expected: context.session.account)
             guard response.requestID.flatMap(UUID.init(uuidString:)) == requestID else { throw DotChatError.deliveryUncertain }
-            return try response.domain(viewerID: context.session.user.id, dotMemberID: context.dotMemberID)
+            let message = try response.domain(viewerID: context.session.user.id, dotMemberID: context.dotMemberID)
+            activityTracker.observe(message)
+            publishActivity()
+            return message
         } catch {
             if error is CancellationError { throw error }
             if let error = error as? DotChatError {
@@ -148,7 +156,10 @@ public actor LiveDotService: DotService {
             // A POST timeout is ambiguous. Read back the immutable UUID before
             // returning uncertainty; never publish a second UUID automatically.
             if let page = try? await history(before: nil, context: context),
-               let confirmed = page.messages.first(where: { $0.requestID == requestID }) { return confirmed }
+               let confirmed = page.messages.first(where: { $0.requestID == requestID }) {
+                activityTracker.observe(confirmed); publishActivity()
+                return confirmed
+            }
             throw DotChatError.deliveryUncertain
         }
     }
@@ -245,12 +256,30 @@ public actor LiveDotService: DotService {
         socket?.cancel(with: .goingAway, reason: nil); socket = nil
         presenceID = nil; presenceRevision = nil; earlyActivity.removeAll(); messagingOffset = nil
         setWorking(false)
+        activityTracker = DotActivityTracker()
+        publishActivity()
     }
     private func invalidateAccount() {
         stopNetwork(); context = nil
         emit(.connection(.authenticationRequired)); emit(.notice(DotChatError.accountChanged.localizedDescription))
     }
     private func setWorking(_ value: Bool) { if isWorking != value { isWorking = value; emit(.working(value)) } }
+    private func publishActivity() {
+        let value = activityTracker.activity(now: .now)
+        if inlineActivity != value { inlineActivity = value; emit(.activity(value)) }
+        heartbeatExpiry?.cancel(); heartbeatExpiry = nil
+        guard let expiry = activityTracker.nextExpiry else { return }
+        let active = generation
+        heartbeatExpiry = Task { [weak self] in
+            do { try await Task.sleep(for: .seconds(max(0, expiry.timeIntervalSinceNow))) } catch { return }
+            await self?.expireActivity(generation: active, expiry: expiry)
+        }
+    }
+    private func expireActivity(generation active: Int, expiry: Date) {
+        guard generation == active, activityTracker.nextExpiry == expiry else { return }
+        activityTracker.expire(now: .now)
+        publishActivity()
+    }
     private func connectionStatus(for error: any Error) -> ConnectionStatus {
         if let error = error as? DotChatError {
             switch error { case .authenticationRequired, .accountChanged: return .authenticationRequired
@@ -384,7 +413,7 @@ public actor LiveDotService: DotService {
                     guard data.count <= 4 * 1024 * 1024 else { throw DotChatError.unexpectedResponse }
                     try await checkIdentity(context.session.account)
                     guard generation == active else { return }
-                    try await receiveLive(data, context: context, generation: active)
+                    try await receiveLive(data)
                 }
             } catch {
                 if error is CancellationError || generation != active || Task.isCancelled { return }
@@ -392,7 +421,9 @@ public actor LiveDotService: DotService {
                     emit(.connection(connectionStatus(for: error))); return
                 }
                 emit(.connection(.reconnecting)); setWorking(false)
+                activityTracker = DotActivityTracker(); publishActivity()
                 presenceTask?.cancel(); presenceTask = nil; presenceID = nil; presenceRevision = nil
+                earlyActivity.removeAll()
                 failures = min(failures + 1, 5)
                 let backoff = min(pow(2.0, Double(failures)), 30) + Double.random(in: 0...1)
                 let serverDelay = max(0, backendNotBefore?.timeIntervalSinceNow ?? 0)
@@ -401,7 +432,9 @@ public actor LiveDotService: DotService {
             }
         }
     }
-    private func receiveLive(_ data: Data, context: Context, generation active: Int) async throws {
+    func receiveLive(_ data: Data) async throws {
+        guard let context else { throw DotChatError.notConnected }
+        let active = generation
         let frames = try JSONDecoder().decode(WireJSON.self, from: data).array
         var invalidate = false
         for frame in frames {
@@ -414,6 +447,7 @@ public actor LiveDotService: DotService {
                 continue
             }
             if frame["id"].int == 3 {
+                guard frame["reply"]["topic_id"].string == "calpico-room-live:\(context.session.dot.roomID)" else { continue }
                 if presenceTask == nil {
                     presenceTask = Task { [weak self] in await self?.presenceLoop(context: context, generation: active) }
                 }
@@ -435,10 +469,18 @@ public actor LiveDotService: DotService {
             guard payload["room_id"].string == context.session.dot.roomID else { continue }
             switch event["type"].string {
             case "calpico-message-add":
+                let raw = payload["message"]
+                if let id = raw["id"].string, let date = raw["created_at"].string.flatMap(WireDates.parse),
+                   let sender = raw["account_user_id"].string,
+                   sender == context.session.user.id || sender == context.dotMemberID {
+                    activityTracker.observe(Message(id: id, senderID: sender,
+                        role: sender == context.session.user.id ? .user : .assistant, text: "", createdAt: date),
+                        hideIndicator: payload["hide_indicator"].bool == true)
+                    publishActivity()
+                }
                 if let wire = try? JSONDecoder().decode(WireMessage.self, from: JSONEncoder().encode(payload["message"])),
                    let message = try? wire.domain(viewerID: context.session.user.id, dotMemberID: context.dotMemberID) {
                     emit(.message(message))
-                    if message.role == .assistant, payload["hide_indicator"].bool == true { setWorking(false) }
                 }
                 invalidate = true
             case "calpico-message-update", "calpico-message-task-associated": invalidate = true
@@ -446,20 +488,12 @@ public actor LiveDotService: DotService {
                 invalidate = true
                 _ = try? await refreshProfile()
             case "calpico-is-responding-heartbeat":
-                guard payload["source"]["account_user_id"].string == context.dotMemberID else { continue }
-                heartbeatExpiry?.cancel()
-                setWorking(payload["typing"].bool ?? true)
-                let seconds = payload["tool_typing"].bool == true ? 30 : 8
-                heartbeatExpiry = Task { [weak self] in
-                    do { try await Task.sleep(for: .seconds(seconds)) } catch { return }
-                    await self?.expireWorking(generation: active)
-                }
+                if activityTracker.receive(payload, dotMemberID: context.dotMemberID, now: .now) { publishActivity() }
             default: break
             }
         }
         if invalidate { emit(.historyInvalidated) }
     }
-    private func expireWorking(generation active: Int) { if generation == active { setWorking(false) } }
     private func applyActivity(_ state: WireJSON) {
         guard let revision = state["revision"].int, presenceRevision == nil || revision > presenceRevision! else { return }
         presenceRevision = revision
@@ -491,7 +525,9 @@ public actor LiveDotService: DotService {
             } catch {
                 if generation != active || Task.isCancelled { return }
             }
+            guard generation == active, !Task.isCancelled else { return }
             presenceID = nil; presenceRevision = nil
+            setWorking(false)
             do { try await Task.sleep(for: .seconds(5)) } catch { return }
         }
     }

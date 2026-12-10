@@ -6,6 +6,7 @@ import DotChatCore
 struct ChatView: View {
     @Bindable var model: ChatViewModel
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(\.colorScheme) private var colorScheme
     @State private var visibleIDs: [String] = []
     @State private var isPrepending = false
     @FocusState private var searchFocused: Bool
@@ -17,6 +18,9 @@ struct ChatView: View {
             if model.session != nil {
                 transcript
                 VStack(spacing: 8) {
+                    if let activity = model.activity {
+                        DotActivityView(activity: activity, dotName: model.session?.dot.displayName ?? "Your Dot")
+                    }
                     ComposerView(model: model)
                     HStack {
                         if model.isSending {
@@ -34,7 +38,7 @@ struct ChatView: View {
                 connectionView
             }
         }
-        .background(Color(nsColor: .textBackgroundColor))
+        .background(ChatPalette.background(colorScheme))
         .frame(minWidth: 560, minHeight: 480)
         .toolbar { toolbar }
         .quickLookPreview($model.previewURL)
@@ -118,14 +122,6 @@ struct ChatView: View {
                                 startsGroup: previous?.senderID != message.senderID || message.createdAt.timeIntervalSince(previous!.createdAt) > 180,
                                 model: model)
                         }.id(message.id)
-                    }
-                    if model.isWorking {
-                        HStack(spacing: 8) {
-                            ProgressView().controlSize(.mini)
-                            Text("\(model.session?.dot.displayName ?? "Your Dot") is working…")
-                                .font(.callout).foregroundStyle(.secondary)
-                        }.padding(.leading, 40).padding(.vertical, 8)
-                            .accessibilityLabel("Your Dot is working")
                     }
                     Color.clear.frame(height: 1).id("conversation-bottom")
                 }
@@ -234,10 +230,12 @@ struct ChatView: View {
             }.padding(.horizontal, 6).fixedSize(horizontal: true, vertical: false)
                 .accessibilityElement(children: .combine)
         }
-        ToolbarItemGroup(placement: .primaryAction) {
+        ToolbarItem(placement: .primaryAction) {
             Button { model.openChatGPT() } label: { Image(systemName: "arrow.up.right.square") }
                 .help("Open your Dot in ChatGPT").accessibilityLabel("Open in ChatGPT")
-            Menu {
+        }
+        ToolbarItem(placement: .primaryAction) {
+            Menu("Account", systemImage: "person.crop.circle") {
                 if let user = model.session?.user {
                     Text(user.name)
                     Divider()
@@ -250,14 +248,17 @@ struct ChatView: View {
                         Task { await model.disconnect() }
                     }
                 }
-            } label: {
-                AvatarView(name: model.session?.user.name ?? "Account", url: model.session?.user.avatarURL, size: 25)
-            }.menuStyle(.borderlessButton).help("Account and settings").accessibilityLabel("Account and settings")
-        }
+            }
+            .labelStyle(.iconOnly).menuStyle(.button).buttonStyle(.borderless)
+            .menuIndicator(.hidden).fixedSize()
+            .help("Account and settings").accessibilityLabel("Account and settings")
+            .accessibilityIdentifier("accountMenu")
+        }.visibilityPriority(.high)
     }
 }
 
 private struct MessageRow: View {
+    @Environment(\.colorScheme) private var colorScheme
     let message: Message
     let startsGroup: Bool
     @Bindable var model: ChatViewModel
@@ -297,7 +298,7 @@ private struct MessageRow: View {
                 }
                 .font(.system(size: 14))
                 .padding(.horizontal, 15).padding(.vertical, 12)
-                .background(isUser ? Color.accentColor.opacity(0.105) : Color.primary.opacity(0.035), in: RoundedRectangle(cornerRadius: 15))
+                .background(isUser ? Color.accentColor.opacity(0.105) : ChatPalette.reply(colorScheme), in: RoundedRectangle(cornerRadius: 15))
                 .frame(maxWidth: 610, alignment: isUser ? .trailing : .leading)
                 .contextMenu {
                     Button("Copy message", systemImage: "doc.on.doc") {

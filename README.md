@@ -21,10 +21,12 @@ The native chat interface and Swift service integration are implemented. The
 Swift runtime has verified account identity, both avatars, paginated history,
 incoming live events, downloads, and a single labeled publication containing
 PNG, PDF, text, Markdown, and CSV attachments. Native state and rendering tests
-pass (25 core tests and 27 native app tests). Composer checks cover keyboard routing,
+pass (33 core tests and 29 native app tests). Composer checks cover keyboard routing,
 marked-text preservation, conversation isolation, and private-pasteboard handling.
 Version 0.1.1 fixes a launch crash when conversation history contains Markdown tables;
 native rendering tests now exercise formatted and nested tables.
+Version 0.1.2 adds a persistent typing/tool-progress indicator above the composer,
+a compact account menu, and an almost-black dark conversation background.
 The rebuilt Release package passes integrity and signature checks; an earlier
 package also passed a process-launch check. Interactive keyboard, accessibility, and official-client checks remain
 open in the [verification tracker](docs/PROGRESS.md).
@@ -35,6 +37,7 @@ The app stays focused on the conversation:
 - Saved Dot and user identities, with server-rendered avatar images.
 - Selectable Markdown messages, local history search, and a multiline composer.
 - Image and file attachments, with work and approval links opening in ChatGPT.
+- Live typing, tool activity, and server-provided progress labels above the composer.
 - System, light, and dark appearance, with the default cloud-and-eyes Dot app icon.
 
 Voice, animated avatars, native task approvals, menu-bar mode, and background
@@ -61,7 +64,7 @@ brew install xcodegen
 open .build/xcode/Build/Products/Debug/dotChat.app
 ```
 
-The installed test build is `/Applications/dotChat.app`, version **0.1.1 (2)**.
+The installed test build is `/Applications/dotChat.app`, version **0.1.2 (3)**.
 See the [acceptance checklist](docs/TESTING.md) for the remaining interactive checks.
 
 The generated Xcode project is included. `project.yml` is its source of truth;
@@ -90,7 +93,7 @@ open .build/xcode/Build/Products/Debug/dotChat.app --args --demo
 ./scripts/package.sh
 ```
 
-This builds Release and produces `artifacts/dotChat-0.1.1-macOS-arm64.zip` and a
+This builds Release and produces `artifacts/dotChat-0.1.2-macOS-arm64.zip` and a
 SHA-256 checksum. Extract the archive and move `dotChat.app` to Applications.
 Artifacts are excluded from Git.
 

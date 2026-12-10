@@ -59,6 +59,21 @@ private func connectedService(extra: [FixtureReply]) async throws -> (LiveDotSer
 
 @Suite("Native Dot transport", .serialized)
 struct TransportTests {
+    @Test func liveProgressRoutesInlineLabelsAndPartialReplyClearsThem() async throws {
+        let (service, _, _) = try await connectedService(extra: [])
+        let stream = await service.events()
+        let frame = #"[{"topic_id":"calpico-chatgpt-messaging","payload":{"type":"calpico-is-responding-heartbeat","payload":{"room_id":"test-room","source":{"role":"user","account_user_id":"test~dot-member"},"typing":false,"tool_typing":true,"progress":{"request_id":"user-1","revision":1,"inline":{"text":"Searching files","emoji":"🔎"}}}}}]"#
+        try await service.receiveLive(Data(frame.utf8))
+        var iterator = stream.makeAsyncIterator()
+        guard case .activity(let activity) = await iterator.next() else { Issue.record("Expected activity event"); return }
+        #expect(activity?.text == "Searching files")
+        #expect(activity?.kind == .tools)
+        let reply = #"[{"topic_id":"calpico-chatgpt-messaging","payload":{"type":"calpico-message-add","payload":{"room_id":"test-room","hide_indicator":true,"message":{"id":"reply-1","created_at":"2026-12-10T18:00:00Z","account_user_id":"test~dot-member"}}}}]"#
+        try await service.receiveLive(Data(reply.utf8))
+        guard case .activity(let cleared) = await iterator.next() else { Issue.record("Expected cleared activity"); return }
+        #expect(cleared == nil)
+        await service.disconnect()
+    }
     @Test func wireMapsParticipantIdentityInsteadOfRole() throws {
         let dot = try JSONDecoder().decode(WireMessage.self, from: Data(messageJSON().utf8))
         let user = try JSONDecoder().decode(WireMessage.self, from: Data(messageJSON(sender: "test-human").utf8))

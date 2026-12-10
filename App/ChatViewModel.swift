@@ -17,6 +17,7 @@ final class ChatViewModel {
     var isSending = false
     var isLoadingOlder = false
     var isWorking = false
+    var inlineActivity: DotActivity?
     var searchText = ""
     var showingSearch = false
     var uploadProgress: [UUID: Double] = [:]
@@ -54,6 +55,10 @@ final class ChatViewModel {
     }
 
     var session: DotSession? { snapshot?.session }
+    var activity: DotActivity? {
+        guard status == .connected, session != nil else { return nil }
+        return inlineActivity ?? (isWorking ? DotActivity(kind: .working) : nil)
+    }
     var messages: [Message] {
         guard let snapshot else { return [] }
         let messages = MessageReconciler.visibleMessages(in: snapshot)
@@ -68,7 +73,7 @@ final class ChatViewModel {
     }
     var statusLabel: String {
         switch status {
-        case .connected: isDemo ? "Preview conversation" : "Connected"
+        case .connected: activity?.label(dotName: session?.dot.displayName ?? "Your Dot") ?? (isDemo ? "Preview conversation" : "Connected")
         case .connecting: "Connecting…"
         case .reconnecting: "Reconnecting…"
         case .authenticationRequired: "Sign-in needed"
@@ -95,6 +100,7 @@ final class ChatViewModel {
         deliveryTask?.cancel()
         markInterruptedDeliveries()
         isSending = false
+        isWorking = false; inlineActivity = nil
         isConnecting = true
         status = .connecting
         notice = nil
@@ -188,7 +194,7 @@ final class ChatViewModel {
         await service.disconnect()
         if let saved, let cache { try? await cache.save(saved) }
         status = .disconnected
-        isConnecting = false; isSending = false; isWorking = false
+        isConnecting = false; isSending = false; isWorking = false; inlineActivity = nil
         if clearView {
             if let demoStagingRoot { try? FileManager.default.removeItem(at: demoStagingRoot.deletingLastPathComponent()) }
             snapshot = nil; draft = ""; draftAttachments = []
@@ -516,7 +522,9 @@ final class ChatViewModel {
                 invalidateAccount(keepStatus: true)
             }
             status = value
+            if value != .connected { isWorking = false; inlineActivity = nil }
         case .working(let value): isWorking = value
+        case .activity(let value): inlineActivity = value
         case .profile(let session):
             if snapshot?.session.conversationKey == session.conversationKey { snapshot?.session = session; scheduleSave() }
             else if snapshot != nil && !isConnecting { persistBeforeAccountLoss(); invalidateAccount() }
@@ -566,7 +574,7 @@ final class ChatViewModel {
         refreshTask?.cancel(); refreshTask = nil; refreshRequested = false
         snapshot = nil; draft = ""; draftAttachments = []
         thumbnailData = [:]; thumbnailRequests = []
-        isWorking = false; isSending = false; isConnecting = false
+        isWorking = false; inlineActivity = nil; isSending = false; isConnecting = false
         if !keepStatus { status = .authenticationRequired }
     }
 

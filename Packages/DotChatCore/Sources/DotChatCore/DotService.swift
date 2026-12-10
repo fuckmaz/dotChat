@@ -8,6 +8,7 @@ public enum DotEvent: Sendable {
     case message(Message)
     case connection(ConnectionStatus)
     case working(Bool)
+    case activity(DotActivity?)
     case profile(DotSession)
     case historyInvalidated
     case notice(String)

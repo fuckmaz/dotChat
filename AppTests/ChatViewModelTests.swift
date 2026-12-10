@@ -221,18 +221,43 @@ import SwiftUI
     try await renderChatSnapshot(dark: true)
 }
 
+@Test @MainActor func renderNativeActivityAtMinimumWidth() async throws {
+    try await renderChatSnapshot(dark: true, width: 560,
+        activity: DotActivity(kind: .tools, text: "Searching the web…", emoji: "🔎"), filename: "dark-activity-560.png")
+}
+
+@Test @MainActor func activitySurvivesInlineStopWhileRoomIsWorkingAndClearsOnDisconnect() async throws {
+    let service = EventTestService()
+    let model = ChatViewModel(service: service, isDemo: true)
+    await model.connect()
+    await service.emit(.working(true))
+    await service.emit(.activity(DotActivity(kind: .tools, text: "Searching files")))
+    for _ in 0..<50 where model.activity?.text != "Searching files" { try await Task.sleep(for: .milliseconds(10)) }
+    #expect(model.activity?.text == "Searching files")
+    #expect(model.statusLabel == "Searching files")
+    await service.emit(.activity(nil))
+    for _ in 0..<50 where model.inlineActivity != nil { try await Task.sleep(for: .milliseconds(10)) }
+    #expect(model.activity?.kind == .working)
+    await model.disconnect()
+    #expect(model.activity == nil)
+    #expect(model.inlineActivity == nil)
+    #expect(!model.isWorking)
+}
+
 @MainActor
-private func renderChatSnapshot(dark: Bool) async throws {
+private func renderChatSnapshot(dark: Bool, width: CGFloat = 820, activity: DotActivity? = nil, filename: String? = nil) async throws {
     let model = ChatViewModel(service: MockDotService(), isDemo: true)
     await model.start()
+    model.inlineActivity = activity
     let view = ChatView(model: model).environment(\.colorScheme, dark ? .dark : .light)
     let host = NSHostingController(rootView: view)
-    let window = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 820, height: 720),
+    let window = NSWindow(contentRect: NSRect(x: 0, y: 0, width: width, height: 720),
                           styleMask: [.titled, .closable, .resizable, .fullSizeContentView], backing: .buffered, defer: false)
     window.appearance = NSAppearance(named: dark ? .darkAqua : .aqua)
+    window.isReleasedWhenClosed = false
     window.title = "dotChat — Demo"
     window.contentViewController = host
-    host.view.frame = NSRect(x: 0, y: 0, width: 820, height: 720)
+    host.view.frame = NSRect(x: 0, y: 0, width: width, height: 720)
     host.view.layoutSubtreeIfNeeded()
     window.displayIfNeeded()
     try await Task.sleep(for: .milliseconds(500))
@@ -247,8 +272,8 @@ private func renderChatSnapshot(dark: Bool) async throws {
     let project = URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent()
     let directory = project.appendingPathComponent("artifacts/screenshots", isDirectory: true)
     try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
-    try data.write(to: directory.appendingPathComponent(dark ? "dark.png" : "light.png"), options: .atomic)
-    #expect(bitmap.pixelsWide >= 820)
+    try data.write(to: directory.appendingPathComponent(filename ?? (dark ? "dark.png" : "light.png")), options: .atomic)
+    #expect(bitmap.pixelsWide >= Int(width))
     #expect(data.count > 10_000)
     await model.disconnect()
     window.close()

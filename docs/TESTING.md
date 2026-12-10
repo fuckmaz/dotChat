@@ -1,9 +1,10 @@
 # Test the installed development build
 
-Installed app: `/Applications/dotChat.app`, version **0.1.1 (2)**.
-Open it from Finder's Programs/Programme folder. Avoid an older extracted 0.1.0 app.
+Installed app: `/Applications/dotChat.app`, version **0.1.2 (3)**.
+Quit the running app, then open it from Finder's Programs/Programme folder to
+load this update. The previous running process was left untouched during installation.
 
-All 25 core tests and 27 native tests pass. The installed executable survived a
+All 33 core tests and 29 native tests pass. The earlier 0.1.1 executable survived a
 20-second process check. Native UI automation is unavailable, so the following
 interactive acceptance checks remain open and must be recorded as they are tested.
 
@@ -13,6 +14,9 @@ interactive acceptance checks remain open and must be recorded as they are teste
 - [ ] Load earlier messages, especially those containing Markdown tables. Confirm the app stays open and table content is readable.
 - [ ] Compare the displayed history with the same conversation in the official ChatGPT client.
 - [ ] Confirm the white cloud-and-eyes app icon appears correctly in Finder and the Dock in light/dark appearance.
+- [ ] Open the top-right account menu at narrow and normal window widths; verify its direct menu, Settings, Reconnect, and Disconnect actions.
+- [ ] While Dot is replying or using tools, confirm its activity indicator appears above the composer and clears after completion. Repeat while reading older messages. Server-provided progress text appears when available.
+- [ ] Confirm the almost-black dark background and subtly lighter message/composer surfaces are comfortable to read.
 
 ## Keyboard, input, and attachments
 
