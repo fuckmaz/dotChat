@@ -23,17 +23,19 @@ Updated: 2026-12-10.
 - Phase 5: Release build and package script passed on 2026-12-10 at 04:57 CET against the final Retry-After transport changes.
 - Phase 5: the extracted archive passed ZIP CRC, SHA-256 manifest, strict/deep ad-hoc signature, arm64, bundle version 0.1.0, minimum macOS 27.0, and bundled-icon/license checks. No test bundle was included.
 - Phase 5: an independently extracted packaged app stayed alive during a three-second synthetic demo smoke launch, then was stopped. This establishes process launch, not interactive acceptance.
+- Phase 5: a clean local clone of implementation commit `53dfb01d4ba18959a7a5e6c4f2e1e3dfa72f57f5` built Release successfully with `./scripts/build.sh Release`; log: `/tmp/dotchat-clean-build.log`.
+- Phase 5: private GitHub repository [fuckmaz/dotChat](https://github.com/fuckmaz/dotChat) created and privacy verified before pushing source.
 
 ## In progress
 
-- Phase 5: independent delivery preflight, private repository setup, and clean-checkout verification.
+- Phase 5: remote CI execution and final repository parity verification.
 
 ## Outstanding
 
 - Installed Dock appearance checks for the compiled default/dark app icon.
 - Interactive main-window acceptance with a real account and visual cross-check in an official ChatGPT client. Swift runtime checks and native render tests do not establish this.
 - Keyboard shortcuts, input-method composition, VoiceOver, file panels, drag/drop, paste, Quick Look, increased contrast, and reduced motion acceptance.
-- Private GitHub repository, CI execution, and clean-checkout build.
+- Remote CI execution and final local/remote revision verification.
 
 ## Verified local development artifact
 
