@@ -20,31 +20,12 @@
   ],
   "groups": [
     {
-      "name": "Chat mark",
+      "name": "Default Dot avatar",
       "layers": [
         {
-          "name": "Chat bubble and conversation dot",
-          "image-name": "Bubble.svg",
-          "glass": false,
-          "fill-specializations": [
-            {
-              "value": {
-                "solid": "srgb:1.00000,1.00000,1.00000,1.00000"
-              }
-            },
-            {
-              "appearance": "dark",
-              "value": {
-                "solid": "srgb:1.00000,1.00000,1.00000,1.00000"
-              }
-            },
-            {
-              "appearance": "tinted",
-              "value": {
-                "solid": "srgb:1.00000,1.00000,1.00000,1.00000"
-              }
-            }
-          ]
+          "name": "Cloud with eyes",
+          "image-name": "DefaultDot.png",
+          "glass": false
         }
       ],
       "shadow": {

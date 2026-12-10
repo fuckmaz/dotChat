@@ -31,7 +31,7 @@ private struct MarkdownBlockView: View {
         if let code = block as? CodeBlock {
             CodeBlockView(code: code.code, language: code.language)
         } else if let heading = block as? Heading {
-            inline(heading.children.map { $0.format() }.joined()).font(.system(size: heading.level == 1 ? 21 : 17, weight: .semibold))
+            inline(markdownInlineSource(heading)).font(.system(size: heading.level == 1 ? 21 : 17, weight: .semibold))
         } else if let list = block as? UnorderedList {
             listContent(Array(list.children), start: nil)
         } else if let list = block as? OrderedList {
@@ -47,9 +47,9 @@ private struct MarkdownBlockView: View {
             Divider().padding(.vertical, 4)
         } else if block is HTMLBlock {
             // Treat remote HTML as plain text; never execute or embed it.
-            SwiftUI.Text(block.format()).font(.body.monospaced()).foregroundStyle(.secondary)
+            SwiftUI.Text(block.detachedFromParent.format()).font(.body.monospaced()).foregroundStyle(.secondary)
         } else {
-            inline(block.format())
+            inline(block.detachedFromParent.format())
         }
     }
 
@@ -111,7 +111,7 @@ private struct MarkdownTableView: View {
             Grid(alignment: .leading, horizontalSpacing: 0, verticalSpacing: 0) {
                 GridRow {
                     ForEach(Array(table.head.cells.enumerated()), id: \.offset) { _, cell in
-                        cellText(cell.format()).fontWeight(.semibold).padding(10)
+                        cellText(cell).fontWeight(.semibold).padding(10)
                             .frame(maxWidth: .infinity, alignment: .leading)
                             .background(.primary.opacity(0.055))
                     }
@@ -119,7 +119,7 @@ private struct MarkdownTableView: View {
                 ForEach(Array(table.body.rows.enumerated()), id: \.offset) { _, row in
                     GridRow {
                         ForEach(Array(row.cells.enumerated()), id: \.offset) { _, cell in
-                            cellText(cell.format()).padding(10)
+                            cellText(cell).padding(10)
                                 .frame(maxWidth: .infinity, alignment: .leading)
                                 .overlay(alignment: .top) { Divider() }
                         }
@@ -130,7 +130,16 @@ private struct MarkdownTableView: View {
             .overlay(RoundedRectangle(cornerRadius: 8).stroke(.primary.opacity(0.1)))
         }
     }
-    private func cellText(_ text: String) -> SwiftUI.Text {
-        SwiftUI.Text((try? AttributedString(markdown: text, options: .init(interpretedSyntax: .inlineOnlyPreservingWhitespace))) ?? AttributedString(text))
+    private func cellText(_ cell: Markdown.Table.Cell) -> SwiftUI.Text {
+        // Swift Markdown's formatter traps on individual table cells. Only
+        // format their inline children; table structure belongs to this Grid.
+        let text = markdownInlineSource(cell)
+        return SwiftUI.Text((try? AttributedString(markdown: text, options: .init(interpretedSyntax: .inlineOnlyPreservingWhitespace))) ?? AttributedString(text))
     }
+}
+
+/// Container structure is rendered by SwiftUI. Detached inline nodes preserve
+/// their styling without inheriting quote markers or list indentation.
+func markdownInlineSource(_ markup: any Markup) -> String {
+    markup.children.map { $0.detachedFromParent.format() }.joined()
 }

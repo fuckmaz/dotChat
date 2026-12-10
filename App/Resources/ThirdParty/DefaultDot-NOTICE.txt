@@ -1,0 +1,11 @@
+Default Dot avatar artwork: OpenAI.
+
+The default white cloud-and-eyes avatar is used as the app icon at the user's
+request in this private development build. It is not original dotChat artwork
+and is not covered by dotChat's MIT license.
+
+Source: installed ChatGPT app 26.1204.51411, Contents/Resources/webview.asar,
+webview/assets/snow-blossie.8e3ecdb39a.png. The PNG is retained without modification.
+
+ChatGPT and Dot are OpenAI trademarks. dotChat is an independent project and is
+not endorsed by OpenAI.

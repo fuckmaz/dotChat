@@ -14,7 +14,7 @@ showing the configured Dot and user identities and supporting synchronized chat 
 - Text, image and document attachments; local history search and links to official ChatGPT review.
 - Read-only saved profile names and rendered avatars; no avatar animation or editing in v1.
 - System/light/dark appearance; native controls and clear content surfaces.
-- Original blue bubble-and-dot icon with matching monochrome dark appearance.
+- Default white cloud-and-eyes Dot avatar on blue/default and graphite/dark backgrounds (updated by the user on 2026-12-10).
 - Private GitHub repository, MIT original source/artwork, direct unsigned development builds.
 
 ## Phase 0 — Prove the connection
@@ -53,12 +53,14 @@ Implement saved identity in toolbar/account controls, grouped transcript, native
 composer, search, attachments, settings, error recovery, keyboard behavior and accessibility.
 Preserve reading position and drafts; show uncertain delivery honestly; link unsupported work cards to ChatGPT.
 
-## Phase 4 — Original application icon
+## Phase 4 — Application icon
 
 How this serves the primary goal: give dotChat a distinct professional identity.
 
-Create editable vector layers in an Icon Composer `.icon`, a blue default and matching
-monochrome dark appearance, 1024px previews and installed Dock verification.
+Use the default white cloud-and-eyes Dot avatar in an Icon Composer `.icon`, with
+blue/default and graphite/dark backgrounds, 1024px previews and installed Dock
+verification. Retain the source asset and distinguish OpenAI artwork from MIT
+original project code.
 
 ## Phase 5 — Verification and packaging
 

@@ -20,8 +20,8 @@ for appearance in Default Dark Monochrome; do
   case "${appearance}" in
     Default) filename="dotChat-default.png"; rendition="Default" ;;
     Dark) filename="dotChat-dark.png"; rendition="Dark" ;;
-    # The authored dark icon is monochrome. System tinted renditions follow
-    # the user's tint color, so export the neutral design using Dark instead.
+    # Preserve the neutral dark preview at the legacy monochrome filename.
+    # System tinted renditions follow the user's selected tint color.
     Monochrome) filename="dotChat-monochrome.png"; rendition="Dark" ;;
   esac
   "${icon_tool}" "${icon_source}" --export-image \

@@ -21,8 +21,10 @@ The native chat interface and Swift service integration are implemented. The
 Swift runtime has verified account identity, both avatars, paginated history,
 incoming live events, downloads, and a single labeled publication containing
 PNG, PDF, text, Markdown, and CSV attachments. Native state and rendering tests
-pass (25 core tests and 24 native app tests). Composer checks cover keyboard routing,
+pass (25 core tests and 27 native app tests). Composer checks cover keyboard routing,
 marked-text preservation, conversation isolation, and private-pasteboard handling.
+Version 0.1.1 fixes a launch crash when conversation history contains Markdown tables;
+native rendering tests now exercise formatted and nested tables.
 The rebuilt Release package passes integrity and signature checks; an earlier
 package also passed a process-launch check. Interactive keyboard, accessibility, and official-client checks remain
 open in the [verification tracker](docs/PROGRESS.md).
@@ -33,7 +35,7 @@ The app stays focused on the conversation:
 - Saved Dot and user identities, with server-rendered avatar images.
 - Selectable Markdown messages, local history search, and a multiline composer.
 - Image and file attachments, with work and approval links opening in ChatGPT.
-- System, light, and dark appearance, including a monochrome dark app icon.
+- System, light, and dark appearance, with the default cloud-and-eyes Dot app icon.
 
 Voice, animated avatars, native task approvals, menu-bar mode, and background
 services are outside this first release.
@@ -58,6 +60,9 @@ brew install xcodegen
 ./scripts/build.sh
 open .build/xcode/Build/Products/Debug/dotChat.app
 ```
+
+The installed test build is `/Applications/dotChat.app`, version **0.1.1 (2)**.
+See the [acceptance checklist](docs/TESTING.md) for the remaining interactive checks.
 
 The generated Xcode project is included. `project.yml` is its source of truth;
 the build script regenerates the project before building.
@@ -85,7 +90,7 @@ open .build/xcode/Build/Products/Debug/dotChat.app --args --demo
 ./scripts/package.sh
 ```
 
-This builds Release and produces `artifacts/dotChat-0.1.0-macOS-arm64.zip` and a
+This builds Release and produces `artifacts/dotChat-0.1.1-macOS-arm64.zip` and a
 SHA-256 checksum. Extract the archive and move `dotChat.app` to Applications.
 Artifacts are excluded from Git.
 
@@ -132,17 +137,18 @@ or compatibility failure should be resolved before retrying uncertain messages.
   Codex CLI. Local computer access for your Dot remains an official ChatGPT
   setting; dotChat does not grant that access.
 
-## Original artwork and license
+## App icon and license
 
-The blue default and graphite monochrome dark icons share the same original
-vector geometry. Their editable source is
+The app icon uses OpenAI's default white cloud-and-eyes Dot avatar, with blue
+and graphite backgrounds for light and dark appearance. Its Icon Composer source is
 [`dotChatIcon.icon`](App/Resources/dotChatIcon.icon); regenerate previews with
 `./scripts/export-icons.sh` using Icon Composer bundled in Xcode.
 
-| Default | Monochrome dark |
+| Default | Dark |
 |:--:|:--:|
-| <img src="assets/icons/dotChat-default.png" width="112" alt="Blue dotChat icon"> | <img src="assets/icons/dotChat-dark.png" width="112" alt="Monochrome dark dotChat icon"> |
+| <img src="assets/icons/dotChat-default.png" width="112" alt="White cloud-and-eyes Dot on blue"> | <img src="assets/icons/dotChat-dark.png" width="112" alt="White cloud-and-eyes Dot on graphite"> |
 
-Original dotChat source and artwork are [MIT licensed](LICENSE). Dependencies
-retain their [upstream licenses](THIRD_PARTY_NOTICES.md). dotChat is an independent
-project and is not affiliated with OpenAI.
+Original dotChat code is [MIT licensed](LICENSE). The OpenAI avatar artwork is
+excluded from that license and attributed in the [third-party notices](THIRD_PARTY_NOTICES.md),
+alongside the dependencies' upstream licenses. dotChat is an independent project
+and is not affiliated with OpenAI.

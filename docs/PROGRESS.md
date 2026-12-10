@@ -31,6 +31,10 @@ Updated: 2026-12-10.
 - Phase 5 continuation: all 25 core tests and all 24 native state/render/component tests passed locally on 2026-12-10 at 12:21 CET. Full light/dark native renders were visually reviewed. Logs: `/tmp/dotchat-core-current.log`, `/tmp/dotchat-native-current.log`; native result: `.build/xcode/Logs/Test/Test-dotChat-2026.12.10_12-21-29-+0100.xcresult`. No test-host crash occurred in these runs; the earlier intermittent crash remains undiagnosed.
 - Phase 5 continuation: Release packaging passed after the composition fix; the extracted archive passed ZIP CRC, SHA-256, strict/deep ad-hoc signature, arm64, and absence-of-test-bundle checks. The new package has not received an interactive launch check.
 - Phase 5 continuation: [GitHub Actions run 48534783006](https://github.com/fuckmaz/dotChat/actions/runs/48534783006) passed all 25 core tests, all 24 native tests, and the unsigned Release build on Xcode 27.2 / Swift 6.4.2 for `da77087832576ec1a449dd317803a33239b4bbae`. The subsequent evidence update changes documentation only.
+- Version 0.1.1 (2): reproduced the user's launch crash in native rendering tests. Swift Markdown 0.9.0 intentionally traps when `format()` is called on a table cell. The app now formats detached inline children and lets SwiftUI render the table structure. This also removes inherited quote/list prefixes from nested content. Three regression checks cover inline source, formatted/empty cells, and tables nested in quotes/lists; rendered table captures were visually inspected.
+- Version 0.1.1 (2): replaced the original bubble mark with OpenAI's default white cloud-and-eyes Dot artwork, sourced unmodified from the installed ChatGPT app. Default/dark Icon Composer exports were visually reviewed; compiled icon resources and artwork attribution are present in the installed app. The original artwork milestone above is historical and superseded by this user-requested icon.
+- Version 0.1.1 (2): all 25 core tests and 27 native tests passed locally at 18:13 CET; Release build and packaging passed. Logs: `/tmp/dotchat-core-011.log`, `/tmp/dotchat-native-011.log`, `/tmp/dotchat-package-011.log`. Native result: `.build/xcode/Logs/Test/Test-dotChat-2026.12.10_18-13-45-+0100.xcresult`.
+- Version 0.1.1 (2): installed the archive's verified app at `/Applications/dotChat.app` (Programs/Programme in Finder). ZIP CRC, SHA-256, strict/deep ad-hoc signature, arm64, version/build, bundled icon/attribution, and absence-of-test-bundle checks passed. The installed executable stayed alive for 20 seconds in normal account mode, then only that smoke-test process was stopped. No UI interactions or sends were performed. Result: `/tmp/dotchat-installed-011-launch.json`. This verifies process survival, not a connected main window or interactive acceptance.
 
 ## Outstanding
 
@@ -40,16 +44,18 @@ Updated: 2026-12-10.
 
 ## Verified local development artifact
 
-- Archive: `artifacts/dotChat-0.1.0-macOS-arm64.zip` (2,732,600 bytes; rebuilt with the composition fix).
-- SHA-256: `492b5f978734e9e1367bf06896496200156eaceb36005af7b4bbeaef341ef40e`.
-- Build/package log: `/tmp/dotchat-package-current.log`.
+- Installed app: `/Applications/dotChat.app`, version 0.1.1 (2).
+- Archive: `artifacts/dotChat-0.1.1-macOS-arm64.zip` (3,106,873 bytes).
+- SHA-256: `ab3a29f1fa8470e066c2401194131c37849acc2333d6ef9b00ecda7e356f7353`.
+- Build/package log: `/tmp/dotchat-package-011.log`.
 - Ad-hoc signature verifies; Developer ID signing and notarization are deferred.
 
-Native computer-use automation was retried on 2026-12-10 at 12:21 CET. App
+Native computer-use automation was retried on 2026-12-10 at 18:09 CET. App
 discovery timed out, and direct app access returned `Sky Computer Use native pipe
 startup failed`. This remains a verification limitation; no manual UI, official
 client, or Dock acceptance is claimed.
 
-The native implementation and private development-build delivery are complete.
-The remaining interactive acceptance checks above stay open until their evidence
-is recorded. This is an ad-hoc development build, not a notarized release.
+The 0.1.1 development build is installed and ready for user testing. Follow
+[the acceptance checklist](TESTING.md). The remaining interactive acceptance
+checks above stay open until their evidence is recorded. This is an ad-hoc
+development build, not a notarized release.
