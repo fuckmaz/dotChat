@@ -1,0 +1,51 @@
+# Implementation and verification tracker
+
+Updated: 2026-12-10.
+
+## Completed
+
+- Phase 0: managed Codex authentication, live primary profile/history/avatar and WebSocket checked.
+- Phase 0: labeled text, PNG, and PDF tests accepted and retrieved by the connection harness.
+- Phase 1: domain contracts, synthetic mock, SwiftData cache, reconciliation, and app target created.
+- Phase 1: all 25 core tests passed, including account partitioning, reconciliation, uncertain delivery, transport, authentication IPC, and Retry-After enforcement.
+- Phase 1: unsigned Debug build succeeds with Xcode 27.2 / Swift 6.4.2; Markdown pinned to 0.9.0.
+- Phase 1: upstream Markdown/cmark license notices are retained and bundled.
+- Phase 2: Swift authentication, participant-based identity mapping, profiles, both avatars, paginated room history, live updates, and attachment transfer implemented.
+- Phase 2: independent Swift read checks passed for identity, both avatars, 20 current messages, 20 distinct older messages, a 621-byte labeled PDF download, and live connection events.
+- Phase 2: one labeled Swift write check uploaded PNG, PDF, TXT, Markdown, and CSV, received a matching acknowledgment, and found the five attachments in independently retrieved history. Live observations included two message events and two working events. This publication was not repeated.
+- Phase 3: native SwiftUI/AppKit chat, Markdown, multiline composer, attachments, search, Settings, draft recovery, and account-change handling implemented.
+- Phase 3: all 12 hosted native tests passed on 2026-12-10 at 00:09 CET, including cold offline identity validation and older-page acknowledgment reconciliation.
+- Phase 3: actual native full-window light/dark renders with synthetic content passed and were visually reviewed. Repository screenshots contain no private conversation or account content.
+- Phase 4: original editable Icon Composer source and default/dark/monochrome PNG previews created.
+- Phase 4: default and graphite monochrome dark renders visually inspected; native `actool` compilation passed.
+- Phase 5: synthetic CI workflow, native test script, and reproducible ad-hoc package/checksum script created.
+- Phase 5: pinned Codex license and notice bundled, with actual adaptation attribution in third-party notices.
+- Phase 5: Release build and package script passed on 2026-12-10 at 04:57 CET against the final Retry-After transport changes.
+- Phase 5: the extracted archive passed ZIP CRC, SHA-256 manifest, strict/deep ad-hoc signature, arm64, bundle version 0.1.0, minimum macOS 27.0, and bundled-icon/license checks. No test bundle was included.
+- Phase 5: an independently extracted packaged app stayed alive during a three-second synthetic demo smoke launch, then was stopped. This establishes process launch, not interactive acceptance.
+
+## In progress
+
+- Phase 5: independent delivery preflight, private repository setup, and clean-checkout verification.
+
+## Outstanding
+
+- Installed Dock appearance checks for the compiled default/dark app icon.
+- Interactive main-window acceptance with a real account and visual cross-check in an official ChatGPT client. Swift runtime checks and native render tests do not establish this.
+- Keyboard shortcuts, input-method composition, VoiceOver, file panels, drag/drop, paste, Quick Look, increased contrast, and reduced motion acceptance.
+- Private GitHub repository, CI execution, and clean-checkout build.
+
+## Verified local development artifact
+
+- Archive: `artifacts/dotChat-0.1.0-macOS-arm64.zip` (2,731,871 bytes).
+- SHA-256: `45d000d15c451b5925a6744db112b3d797ac436d103784a1f81e463a6570027e`.
+- Build/package log: `/tmp/dotchat-release-package.log`.
+- Ad-hoc signature verifies; Developer ID signing and notarization are deferred.
+
+Native computer-use automation was unavailable because its Sky native pipe failed
+to start. This is recorded as a verification limitation; no manual UI, official
+client, or Dock acceptance is claimed.
+
+The native implementation is present; the remaining acceptance and distribution
+checks above stay open until their evidence is recorded. No completed release is
+claimed.

@@ -1,0 +1,136 @@
+import AppKit
+import Markdown
+import SwiftUI
+
+struct MarkdownMessageView: View {
+    let source: String
+    var body: some View {
+        MarkdownBlocks(blocks: Array(Document(parsing: source).children))
+            .textSelection(.enabled)
+            .environment(\.openURL, OpenURLAction { url in
+                guard let scheme = url.scheme?.lowercased(), ["https", "http", "mailto"].contains(scheme) else { return .discarded }
+                return .systemAction
+            })
+    }
+}
+
+private struct MarkdownBlocks: View {
+    let blocks: [any Markup]
+    var body: some View {
+        VStack(alignment: .leading, spacing: 10) {
+            ForEach(Array(blocks.enumerated()), id: \.offset) { _, block in
+                MarkdownBlockView(block: block)
+            }
+        }
+    }
+}
+
+private struct MarkdownBlockView: View {
+    let block: any Markup
+    var body: some View {
+        if let code = block as? CodeBlock {
+            CodeBlockView(code: code.code, language: code.language)
+        } else if let heading = block as? Heading {
+            inline(heading.children.map { $0.format() }.joined()).font(.system(size: heading.level == 1 ? 21 : 17, weight: .semibold))
+        } else if let list = block as? UnorderedList {
+            listContent(Array(list.children), start: nil)
+        } else if let list = block as? OrderedList {
+            listContent(Array(list.children), start: Int(list.startIndex))
+        } else if let quote = block as? BlockQuote {
+            HStack(alignment: .top, spacing: 12) {
+                RoundedRectangle(cornerRadius: 2).fill(.secondary.opacity(0.35)).frame(width: 3)
+                MarkdownBlocks(blocks: Array(quote.children)).foregroundStyle(.secondary)
+            }.fixedSize(horizontal: false, vertical: true)
+        } else if let table = block as? Markdown.Table {
+            MarkdownTableView(table: table)
+        } else if block is ThematicBreak {
+            Divider().padding(.vertical, 4)
+        } else if block is HTMLBlock {
+            // Treat remote HTML as plain text; never execute or embed it.
+            SwiftUI.Text(block.format()).font(.body.monospaced()).foregroundStyle(.secondary)
+        } else {
+            inline(block.format())
+        }
+    }
+
+    private func inline(_ value: String) -> SwiftUI.Text {
+        let source = value.trimmingCharacters(in: .newlines)
+        let parsed = try? AttributedString(markdown: source,
+            options: .init(interpretedSyntax: .inlineOnlyPreservingWhitespace))
+        return SwiftUI.Text(parsed ?? AttributedString(source))
+    }
+
+    private func listContent(_ items: [any Markup], start: Int?) -> some View {
+        VStack(alignment: .leading, spacing: 7) {
+            ForEach(Array(items.enumerated()), id: \.offset) { index, item in
+                HStack(alignment: .firstTextBaseline, spacing: 9) {
+                    SwiftUI.Text(start.map { "\($0 + index)." } ?? "•")
+                        .foregroundStyle(.secondary).frame(minWidth: 13, alignment: .trailing)
+                    MarkdownBlocks(blocks: Array(item.children))
+                }
+            }
+        }
+    }
+}
+
+private struct CodeBlockView: View {
+    let code: String
+    let language: String?
+    @State private var copied = false
+    var body: some View {
+        VStack(alignment: .leading, spacing: 0) {
+            HStack {
+                SwiftUI.Text(language?.isEmpty == false ? language! : "Code")
+                    .font(.caption.weight(.medium)).foregroundStyle(.secondary)
+                Spacer()
+                Button {
+                    NSPasteboard.general.clearContents()
+                    NSPasteboard.general.setString(code, forType: .string)
+                    copied = true
+                } label: {
+                    Label(copied ? "Copied" : "Copy", systemImage: copied ? "checkmark" : "doc.on.doc")
+                        .font(.caption)
+                }.buttonStyle(.plain).help("Copy code")
+            }.padding(.horizontal, 12).padding(.vertical, 8)
+            Divider()
+            ScrollView(.horizontal) {
+                SwiftUI.Text(code.trimmingCharacters(in: .newlines))
+                    .font(.system(.body, design: .monospaced)).textSelection(.enabled)
+                    .padding(12)
+            }
+        }
+        .background(.primary.opacity(0.045), in: RoundedRectangle(cornerRadius: 10))
+        .overlay(RoundedRectangle(cornerRadius: 10).stroke(.primary.opacity(0.07)))
+    }
+}
+
+private struct MarkdownTableView: View {
+    let table: Markdown.Table
+    var body: some View {
+        ScrollView(.horizontal) {
+            Grid(alignment: .leading, horizontalSpacing: 0, verticalSpacing: 0) {
+                GridRow {
+                    ForEach(Array(table.head.cells.enumerated()), id: \.offset) { _, cell in
+                        cellText(cell.format()).fontWeight(.semibold).padding(10)
+                            .frame(maxWidth: .infinity, alignment: .leading)
+                            .background(.primary.opacity(0.055))
+                    }
+                }
+                ForEach(Array(table.body.rows.enumerated()), id: \.offset) { _, row in
+                    GridRow {
+                        ForEach(Array(row.cells.enumerated()), id: \.offset) { _, cell in
+                            cellText(cell.format()).padding(10)
+                                .frame(maxWidth: .infinity, alignment: .leading)
+                                .overlay(alignment: .top) { Divider() }
+                        }
+                    }
+                }
+            }
+            .clipShape(RoundedRectangle(cornerRadius: 8))
+            .overlay(RoundedRectangle(cornerRadius: 8).stroke(.primary.opacity(0.1)))
+        }
+    }
+    private func cellText(_ text: String) -> SwiftUI.Text {
+        SwiftUI.Text((try? AttributedString(markdown: text, options: .init(interpretedSyntax: .inlineOnlyPreservingWhitespace))) ?? AttributedString(text))
+    }
+}

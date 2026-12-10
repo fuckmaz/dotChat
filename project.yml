@@ -1,0 +1,75 @@
+name: dotChat
+options:
+  deploymentTarget:
+    macOS: '27.0'
+  createIntermediateGroups: true
+packages:
+  DotChatCore:
+    path: Packages/DotChatCore
+  swift-markdown:
+    url: https://github.com/swiftlang/swift-markdown.git
+    exactVersion: 0.9.0
+settings:
+  base:
+    SWIFT_VERSION: '6.0'
+    SWIFT_DEFAULT_ACTOR_ISOLATION: nonisolated
+    MACOSX_DEPLOYMENT_TARGET: '27.0'
+    ARCHS: arm64
+    CODE_SIGNING_ALLOWED: NO
+    CODE_SIGN_STYLE: Automatic
+    ENABLE_APP_SANDBOX: NO
+    ENABLE_HARDENED_RUNTIME: YES
+    MARKETING_VERSION: 0.1.0
+    CURRENT_PROJECT_VERSION: 1
+    GENERATE_INFOPLIST_FILE: YES
+    INFOPLIST_KEY_NSHumanReadableCopyright: Copyright © 2026 maz
+targets:
+  dotChat:
+    type: application
+    platform: macOS
+    sources:
+      - path: App
+        excludes:
+          - Resources/dotChatIcon.icon
+      - path: App/Resources/dotChatIcon.icon
+        type: file
+        buildPhase: resources
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: io.github.fuckmaz.dotchat
+        PRODUCT_NAME: dotChat
+        ASSETCATALOG_COMPILER_APPICON_NAME: dotChatIcon
+        INFOPLIST_KEY_LSApplicationCategoryType: public.app-category.productivity
+        INFOPLIST_KEY_NSPrincipalClass: NSApplication
+        INFOPLIST_KEY_CFBundleDisplayName: dotChat
+        INFOPLIST_KEY_NSHighResolutionCapable: YES
+    dependencies:
+      - package: DotChatCore
+      - package: swift-markdown
+        product: Markdown
+  dotChatTests:
+    type: bundle.unit-test
+    platform: macOS
+    sources:
+      - path: AppTests
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: io.github.fuckmaz.dotchat.tests
+        TEST_HOST: $(BUILT_PRODUCTS_DIR)/dotChat.app/Contents/MacOS/dotChat
+        BUNDLE_LOADER: $(TEST_HOST)
+    dependencies:
+      - target: dotChat
+      - package: DotChatCore
+schemes:
+  dotChat:
+    build:
+      targets:
+        dotChat: all
+    run:
+      config: Debug
+    test:
+      config: Debug
+      targets:
+        - dotChatTests
+    archive:
+      config: Release
