@@ -22,7 +22,9 @@ struct CodexRPCTests {
             sys.stdout.write(payload[:9]);sys.stdout.flush();time.sleep(.02)
             sys.stdout.write(payload[9:]);sys.stdout.flush()
         """)
-        let rpc = CodexRPCClient(executable: executable, requestTimeout: .seconds(2))
+        // Framing is the assertion here; allow cold hosted-runner process startup.
+        // The separate deadline test still enforces a short timeout.
+        let rpc = CodexRPCClient(executable: executable, requestTimeout: .seconds(10))
         try await rpc.start()
         let response = try await rpc.request(method: "fixture", params: [:])
         #expect(response["fixture"].bool == true)
