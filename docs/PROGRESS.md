@@ -1,6 +1,6 @@
 # Implementation and verification tracker
 
-Updated: 2026-12-10.
+Updated: 2026-12-12.
 
 ## Completed
 
@@ -43,27 +43,30 @@ Updated: 2026-12-10.
 - Version 0.1.2 (3): all 33 core tests and 29 native tests passed locally; Release packaging passed. Logs: `/tmp/dotchat-core-012.log`, `/tmp/dotchat-native-012.log`, `/tmp/dotchat-package-012.log`; native result: `.build/xcode/Logs/Test/Test-dotChat-2026.12.10_18-36-03-+0100.xcresult`. A read-only probe connected, retrieved two distinct 20-message pages and both avatars, and received the live subscription event. No activity event arrived during its 15-second sample, so real active-Dot acceptance is still open. Probe log: `/tmp/dotchat-live-012.log`. No test message was sent.
 - Version 0.1.2 (3): installed the verified package at `/Applications/dotChat.app`; archive CRC/checksum, strict/deep signature, version/build, and absence-of-test-bundle checks passed. The previous installed bundle is retained under ignored `artifacts/previous-installed-0cbd2fd1bb414c5fb91c8d0af8fde6e7.app`. The user's existing process was left running and needs a quit/reopen to load 0.1.2; no new installed-process or interactive launch is claimed.
 - Version 0.1.2 (3): [GitHub Actions run 48606656501](https://github.com/fuckmaz/dotChat/actions/runs/48606656501) passed all 33 core tests, 29 native tests, and the unsigned Release build for `1af9aa55ef6ef415055e3a85395aa283085c75d6`. The subsequent evidence update changes documentation only.
+- Version 0.1.3 (4): addressed the user's screenshot showing the account symbol clipped/crowded at the shared toolbar pill's right edge. Removed borderless/fixed intrinsic menu sizing, retained the native toolbar menu style, and gave the Open in ChatGPT and Account labels equal 32×32-point frames. Visually inspected actual native renders at 560 px (dark, with activity) and 820 px (light and dark): the full circular symbol is visible with clear right-side space. The prior 0.1.2 visual review missed this defect; its earlier toolbar acceptance statement is superseded by this correction.
+- Version 0.1.3 (4): all 29 native tests passed and Release packaging succeeded. Logs: `/tmp/dotchat-native-013.log`, `/tmp/dotchat-package-013.log`; native result: `.build/xcode/Logs/Test/Test-dotChat-2026.12.12_21-28-46-+0100.xcresult`. No core/service code changed. Repository screenshots were refreshed from synthetic native captures only.
+- Version 0.1.3 (4): installed `/Applications/dotChat.app` after verifying archive CRC/SHA-256, version/build, absence of tests, and the installed strict/deep ad-hoc signature. Previous bundle: ignored `artifacts/previous-installed-ca5b12bb91134689a65709c9d4349910.app`. Existing running process was preserved; quit/reopen is required. Native computer-use access was retried and again failed with `Sky Computer Use native pipe startup failed`, so no interactive installed-menu acceptance is claimed.
 
 ## Outstanding
 
 - Installed Dock appearance checks for the compiled default/dark app icon.
-- After quit/reopen into 0.1.2: interactive account-menu and active-Dot progress checks; official-client visual cross-check. The user has confirmed live chat works in 0.1.1.
+- After quit/reopen into 0.1.3: interactive account-menu and active-Dot progress checks; official-client visual cross-check. The user has confirmed live chat works in 0.1.1. Native 0.1.3 toolbar spacing renders were visually reviewed as described above.
 - Interactive keyboard shortcuts, real input-method candidate confirmation, VoiceOver, file panels, drag/drop, system paste, Quick Look, increased contrast, and reduced motion acceptance. The component tests above cover only their explicitly listed native paths.
 
 ## Verified local development artifact
 
-- Installed app: `/Applications/dotChat.app`, version 0.1.2 (3); quit/reopen the running app to load it.
-- Archive: `artifacts/dotChat-0.1.2-macOS-arm64.zip` (3,137,526 bytes).
-- SHA-256: `f912c9e3bd43694567b27e7d3f6764ce56760bb9ddab3837ca275d6eb0cb621b`.
-- Build/package log: `/tmp/dotchat-package-012.log`.
+- Installed app: `/Applications/dotChat.app`, version 0.1.3 (4); quit/reopen the running app to load it.
+- Archive: `artifacts/dotChat-0.1.3-macOS-arm64.zip` (3,134,480 bytes).
+- SHA-256: `e32023f0797e32661607061e59351c5727a2872bcc78d3c79cdb51e1e44ff44d`.
+- Build/package log: `/tmp/dotchat-package-013.log`.
 - Ad-hoc signature verifies; Developer ID signing and notarization are deferred.
 
-Native computer-use automation was retried on 2026-12-10 at 18:09 CET. App
-discovery timed out, and direct app access returned `Sky Computer Use native pipe
-startup failed`. This remains a verification limitation; no manual UI, official
+Native computer-use automation was retried on 2026-12-12. Direct app access
+returned `Sky Computer Use native pipe startup failed`. This remains a
+verification limitation; no agent-driven manual UI, official
 client, or Dock acceptance is claimed.
 
-The 0.1.2 development build is installed and ready for user testing. Follow
+The 0.1.3 development build is installed and ready for user testing. Follow
 [the acceptance checklist](TESTING.md). The remaining interactive acceptance
 checks above stay open until their evidence is recorded. This is an ad-hoc
 development build, not a notarized release.

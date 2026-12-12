@@ -231,11 +231,14 @@ struct ChatView: View {
                 .accessibilityElement(children: .combine)
         }
         ToolbarItem(placement: .primaryAction) {
-            Button { model.openChatGPT() } label: { Image(systemName: "arrow.up.right.square") }
+            Button { model.openChatGPT() } label: {
+                Image(systemName: "arrow.up.right.square")
+                    .font(.system(size: 16)).frame(width: 32, height: 32)
+            }
                 .help("Open your Dot in ChatGPT").accessibilityLabel("Open in ChatGPT")
         }
         ToolbarItem(placement: .primaryAction) {
-            Menu("Account", systemImage: "person.crop.circle") {
+            Menu {
                 if let user = model.session?.user {
                     Text(user.name)
                     Divider()
@@ -248,9 +251,13 @@ struct ChatView: View {
                         Task { await model.disconnect() }
                     }
                 }
+            } label: {
+                Image(systemName: "person.crop.circle")
+                    .font(.system(size: 16)).frame(width: 32, height: 32)
             }
-            .labelStyle(.iconOnly).menuStyle(.button).buttonStyle(.borderless)
-            .menuIndicator(.hidden).fixedSize()
+            // Let the toolbar apply its native menu style. A borderless,
+            // intrinsic-sized menu can crop its symbol at the shared bezel edge.
+            .menuIndicator(.hidden)
             .help("Account and settings").accessibilityLabel("Account and settings")
             .accessibilityIdentifier("accountMenu")
         }.visibilityPriority(.high)

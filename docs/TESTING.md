@@ -1,6 +1,6 @@
 # Test the installed development build
 
-Installed app: `/Applications/dotChat.app`, version **0.1.2 (3)**.
+Installed app: `/Applications/dotChat.app`, version **0.1.3 (4)**.
 Quit the running app, then open it from Finder's Programs/Programme folder to
 load this update. The previous running process was left untouched during installation.
 
@@ -15,6 +15,7 @@ interactive acceptance checks remain open and must be recorded as they are teste
 - [ ] Compare the displayed history with the same conversation in the official ChatGPT client.
 - [ ] Confirm the white cloud-and-eyes app icon appears correctly in Finder and the Dock in light/dark appearance.
 - [ ] Open the top-right account menu at narrow and normal window widths; verify its direct menu, Settings, Reconnect, and Disconnect actions.
+- [ ] Confirm the entire account-circle symbol is visible and has space on both sides inside the toolbar pill. Native 560 px dark and 820 px light/dark renders were reviewed for 0.1.3.
 - [ ] While Dot is replying or using tools, confirm its activity indicator appears above the composer and clears after completion. Repeat while reading older messages. Server-provided progress text appears when available.
 - [ ] Confirm the almost-black dark background and subtly lighter message/composer surfaces are comfortable to read.
 
