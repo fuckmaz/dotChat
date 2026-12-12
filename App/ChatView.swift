@@ -229,7 +229,7 @@ struct ChatView: View {
                 }.frame(minWidth: 112, maxWidth: 180, alignment: .leading)
             }.padding(.horizontal, 6).fixedSize(horizontal: true, vertical: false)
                 .accessibilityElement(children: .combine)
-        }
+        }.sharedBackgroundVisibility(.hidden)
         ToolbarItem(placement: .primaryAction) {
             Button { model.openChatGPT() } label: {
                 Image(systemName: "arrow.up.right.square")
