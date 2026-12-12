@@ -51,19 +51,23 @@ Updated: 2026-12-12.
 - Version 0.1.4 (5): all 29 native tests and the Release package build passed. Logs: `/tmp/dotchat-native-014.log`, `/tmp/dotchat-package-014.log`; native result: `.build/xcode/Logs/Test/Test-dotChat-2026.12.12_21-43-46-+0100.xcresult`. No core/service code changed.
 - Version 0.1.4 (5): installed `/Applications/dotChat.app` with verified archive CRC/SHA-256, version/build, absence of tests, and installed strict/deep ad-hoc signature. Previous bundle retained under ignored `artifacts/previous-installed-6cd0068961b249508b2426e21ee5630e.app`. Quit/reopen is required for an existing process to load the update; no new interactive launch is claimed.
 - Version 0.1.4 (5): [GitHub Actions run 49024055690](https://github.com/fuckmaz/dotChat/actions/runs/49024055690) passed all 33 core tests, 29 native tests, and the unsigned Release build for `e846bd8078cc2f26a1208fc8d490a06027e5cb80`. The subsequent evidence update changes documentation only.
+- Version 0.1.5 (6): removed the shared native toolbar background around the noninteractive Dot identity. The avatar, name and status now form a plain header label; the account/action controls retain their interactive styling. No click action was added. Native light/dark 820 px and dark 560 px renders were visually reviewed and synthetic repository screenshots refreshed. Header preview: `artifacts/screenshots/header-015-dark.png`. Hover/pointer behavior remains an interactive acceptance check.
+- Version 0.1.5 (6): all 29 native tests and Release packaging passed. Logs: `/tmp/dotchat-native-015.log`, `/tmp/dotchat-package-015.log`; native result: `.build/xcode/Logs/Test/Test-dotChat-2026.12.12_22-16-44-+0100.xcresult`. No core/service code changed.
+- Version 0.1.5 (6): installed `/Applications/dotChat.app` with verified archive CRC/SHA-256, version/build, absence of tests, and installed strict/deep ad-hoc signature. Previous bundle retained under ignored `artifacts/previous-installed-bacb41ca86c64d05b76f40e0d5f52b21.app`. Existing processes require a quit/reopen; no new interactive launch is claimed.
+- Version 0.1.5 (6): [GitHub Actions run 49027376505](https://github.com/fuckmaz/dotChat/actions/runs/49027376505) passed all 33 core tests, 29 native tests, and the unsigned Release build for `d90d3ef3f543e50431330827bf3b3c75ee34a5d3`. The subsequent evidence update changes documentation only.
 
 ## Outstanding
 
 - Installed Dock appearance checks for the compiled default/dark app icon.
-- After quit/reopen into 0.1.4: interactive header/account-menu and active-Dot progress checks; official-client visual cross-check. The user has confirmed live chat works in 0.1.1. Native title-free header and toolbar-spacing renders were visually reviewed as described above.
+- After quit/reopen into 0.1.5: interactive header/account-menu, plain identity hover behavior, and active-Dot progress checks; official-client visual cross-check. The user has confirmed live chat works in 0.1.1. Native plain header and toolbar-spacing renders were visually reviewed as described above.
 - Interactive keyboard shortcuts, real input-method candidate confirmation, VoiceOver, file panels, drag/drop, system paste, Quick Look, increased contrast, and reduced motion acceptance. The component tests above cover only their explicitly listed native paths.
 
 ## Verified local development artifact
 
-- Installed app: `/Applications/dotChat.app`, version 0.1.4 (5); quit/reopen the running app to load it.
-- Archive: `artifacts/dotChat-0.1.4-macOS-arm64.zip` (3,134,696 bytes).
-- SHA-256: `30127dce2c1f8c6fd37f0034ca87f4e9f90d9dc51d8e0c0a384bd22ea03e970d`.
-- Build/package log: `/tmp/dotchat-package-014.log`.
+- Installed app: `/Applications/dotChat.app`, version 0.1.5 (6); quit/reopen the running app to load it.
+- Archive: `artifacts/dotChat-0.1.5-macOS-arm64.zip` (3,135,091 bytes).
+- SHA-256: `e1f6bc1e886bad3b768166e4d0dfbe10ec24c67d8af86d1509a972f1c358fe53`.
+- Build/package log: `/tmp/dotchat-package-015.log`.
 - Ad-hoc signature verifies; Developer ID signing and notarization are deferred.
 
 Native computer-use automation was retried on 2026-12-12. Direct app access
@@ -71,7 +75,7 @@ returned `Sky Computer Use native pipe startup failed`. This remains a
 verification limitation; no agent-driven manual UI, official
 client, or Dock acceptance is claimed.
 
-The 0.1.4 development build is installed and ready for user testing. Follow
+The 0.1.5 development build is installed and ready for user testing. Follow
 [the acceptance checklist](TESTING.md). The remaining interactive acceptance
 checks above stay open until their evidence is recorded. This is an ad-hoc
 development build, not a notarized release.
