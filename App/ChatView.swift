@@ -42,7 +42,7 @@ struct ChatView: View {
         .frame(minWidth: 560, minHeight: 480)
         .toolbar { toolbar }
         .quickLookPreview($model.previewURL)
-        .background(WindowFramePersistence(enabled: !model.isDemo))
+        .background(ChatWindowConfiguration(savesFrame: !model.isDemo))
         .task { await model.start() }
         .onReceive(NotificationCenter.default.publisher(for: NSApplication.didBecomeActiveNotification)) { _ in
             guard !model.isConnecting, model.session != nil else { return }
@@ -220,7 +220,7 @@ struct ChatView: View {
                 AvatarView(name: model.session?.dot.displayName ?? "Dot", url: model.session?.dot.avatarURL, size: 31, isDot: true)
                 VStack(alignment: .leading, spacing: 1) {
                     HStack(spacing: 6) {
-                        Text(model.session?.dot.displayName ?? "dotChat").font(.headline)
+                        Text(model.session?.dot.displayName ?? "Your Dot").font(.headline)
                             .lineLimit(1).truncationMode(.tail)
                         if model.isDemo { Text("DEMO").font(.system(size: 8, weight: .bold)).foregroundStyle(.secondary)
                             .padding(.horizontal, 5).padding(.vertical, 2).background(.primary.opacity(0.06), in: Capsule()) }
@@ -380,12 +380,24 @@ private struct AttachmentCard: View {
     }
 }
 
-private struct WindowFramePersistence: NSViewRepresentable {
-    let enabled: Bool
+private struct ChatWindowConfiguration: NSViewRepresentable {
+    let savesFrame: Bool
     func makeNSView(context: Context) -> NSView {
-        let view = NSView()
-        if enabled { DispatchQueue.main.async { view.window?.setFrameAutosaveName("dotChatMainWindow") } }
+        let view = ChatWindowView()
+        view.savesFrame = savesFrame
         return view
     }
-    func updateNSView(_ nsView: NSView, context: Context) {}
+    func updateNSView(_ nsView: NSView, context: Context) {
+        nsView.window?.titleVisibility = .hidden
+    }
+}
+
+private final class ChatWindowView: NSView {
+    var savesFrame = false
+    override func viewDidMoveToWindow() {
+        super.viewDidMoveToWindow()
+        guard let window else { return }
+        window.titleVisibility = .hidden
+        if savesFrame { window.setFrameAutosaveName("dotChatMainWindow") }
+    }
 }

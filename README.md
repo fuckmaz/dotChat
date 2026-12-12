@@ -29,6 +29,7 @@ Version 0.1.2 adds a persistent typing/tool-progress indicator above the compose
 a compact account menu, and an almost-black dark conversation background.
 Version 0.1.3 corrects clipping at the account icon's right edge with equal-sized
 toolbar controls and native menu padding.
+Version 0.1.4 removes the app-name text from the window header.
 The rebuilt Release package passes integrity and signature checks; an earlier
 package also passed a process-launch check. Interactive keyboard, accessibility, and official-client checks remain
 open in the [verification tracker](docs/PROGRESS.md).
@@ -66,7 +67,7 @@ brew install xcodegen
 open .build/xcode/Build/Products/Debug/dotChat.app
 ```
 
-The installed test build is `/Applications/dotChat.app`, version **0.1.3 (4)**.
+The installed test build is `/Applications/dotChat.app`, version **0.1.4 (5)**.
 See the [acceptance checklist](docs/TESTING.md) for the remaining interactive checks.
 
 The generated Xcode project is included. `project.yml` is its source of truth;
@@ -95,7 +96,7 @@ open .build/xcode/Build/Products/Debug/dotChat.app --args --demo
 ./scripts/package.sh
 ```
 
-This builds Release and produces `artifacts/dotChat-0.1.3-macOS-arm64.zip` and a
+This builds Release and produces `artifacts/dotChat-0.1.4-macOS-arm64.zip` and a
 SHA-256 checksum. Extract the archive and move `dotChat.app` to Applications.
 Artifacts are excluded from Git.
 
