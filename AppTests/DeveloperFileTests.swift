@@ -172,3 +172,44 @@ extension DeveloperFileTests {
         #expect(model.draftAttachments.isEmpty)
     }
 }
+
+extension DeveloperFileTests {
+    @Test func lockCycleCancelsAttachmentSaveEvenAfterUnlock() async throws {
+        let suite = UUID().uuidString
+        let defaults = try #require(UserDefaults(suiteName: suite))
+        defer { defaults.removePersistentDomain(forName: suite) }
+        let access = ConversationLock(defaults: defaults) { _ in true }
+        await access.setEnabled(true)
+        let service = MockDotService()
+        let model = ChatViewModel(service: service, isDemo: true, defaults: defaults, access: access)
+        await model.connect()
+        let origin = try #require(model.fileAccess)
+        let root = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        try FileManager.default.createDirectory(at: root, withIntermediateDirectories: false)
+        defer { try? FileManager.default.removeItem(at: root) }
+        let source = root.appendingPathComponent("Retry.swift")
+        let destination = root.appendingPathComponent("Saved.swift")
+        let bytes = Data("let attempts = 3".utf8)
+        try bytes.write(to: source)
+        let attachment = try await service.upload(file: source) { _ in }.reference
+
+        await model.saveAttachment(attachment) { _ in
+            model.lockConversation()
+            await access.unlock()
+            return destination
+        }
+        let unlocked = try #require(model.fileAccess)
+        #expect(unlocked.session == origin.session && unlocked.key == origin.key)
+        #expect(unlocked.revision != origin.revision)
+        #expect(!FileManager.default.fileExists(atPath: destination.path))
+        model.lockConversation()
+        await model.saveAttachment(attachment) { _ in
+            Issue.record("A locked conversation must not open the save panel")
+            return nil
+        }
+        await access.unlock()
+        await model.saveAttachment(attachment) { _ in destination }
+        #expect(try Data(contentsOf: destination) == bytes)
+        await model.disconnect()
+    }
+}

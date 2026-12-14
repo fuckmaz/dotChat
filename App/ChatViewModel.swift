@@ -907,17 +907,21 @@ final class ChatViewModel {
         } catch { if isCurrent(token, key: key) { notice = error.localizedDescription } }
     }
 
-    func saveAttachment(_ attachment: AttachmentReference) async {
-        let token = generation
-        guard let key = snapshot?.session.conversationKey else { return }
-        do {
+    func saveAttachment(
+        _ attachment: AttachmentReference,
+        chooseDestination: @MainActor (String) async -> URL? = { name in
             let panel = NSSavePanel()
-            panel.nameFieldStringValue = attachment.name
-            guard await panel.begin() == .OK, let destination = panel.url, isCurrent(token, key: key) else { return }
+            panel.nameFieldStringValue = name
+            return await panel.begin() == .OK ? panel.url : nil
+        }
+    ) async {
+        guard let origin = fileAccess else { return }
+        do {
+            guard let destination = await chooseDestination(attachment.name), fileAccess == origin else { return }
             let source = try await cachedDownload(attachment)
-            guard isCurrent(token, key: key) else { return }
+            guard fileAccess == origin else { return }
             try await Self.writeDownload(from: source, to: destination)
-        } catch { if isCurrent(token, key: key) { notice = error.localizedDescription } }
+        } catch { if fileAccess == origin { notice = error.localizedDescription } }
     }
 
     func loadCodeSample(_ attachment: AttachmentReference) async -> CodeSample? {
