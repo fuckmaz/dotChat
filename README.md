@@ -141,6 +141,7 @@ The screenshots above use demo content; no private conversation is included.
 | Shortcut | Action |
 | --- | --- |
 | Control–Option–D | Show or hide dotChat from any app while dotChat is running. |
+| Control–Option–S | Select a screen region and add it to the current draft. Escape cancels. |
 | Command–F | Find in downloaded message text and attachment names. |
 | Shift–Command–S | Open Saved Messages. |
 | / at the start of a draft | Browse reusable prompts. Use arrow keys and Return or Tab to insert. Escape dismisses the suggestions. |
@@ -154,7 +155,15 @@ The screenshots above use demo content; no private conversation is included.
 
 Text size is also available in **Settings → Appearance**. Use **Settings → Chat**
 to choose Return or Command–Return to send and enable quiet reply notifications
-while dotChat is running. You can turn off the global shortcut here.
+while dotChat is running. You can also enable **Launch at Login** and turn
+either global shortcut off here.
+
+Select text in another Mac app and choose **Services → Ask Dot** to append it to
+the draft. Text waits up to two minutes for the same conversation to unlock and
+connect. Screen capture requires an unlocked, connected chat. Enable **Edit
+screenshots before attaching** to crop, highlight, or cover sensitive areas with
+opaque redactions. dotChat flattens the edited pixels into the PNG. Neither
+shortcut sends a message.
 
 **Settings → Chat → Privacy** enables the optional conversation lock. Leaving
 dotChat, closing the chat, or putting the display to sleep locks the window.
@@ -173,8 +182,21 @@ Find takes keyboard focus immediately. While Find is open, Return advances to th
 next match and sending is disabled. Escape or Command–L returns to the draft.
 
 Use **Search Earlier** to check five more history pages at a time, with optional
-date and attachment filters. Hover over a message to copy, quote or bookmark
+date and attachment filters. Hover over a message to copy, reply to or bookmark
 it. Right-click for the same actions. A small bookmark marks saved messages.
+
+Choose **Reply** to put a one-line reference above the composer. The × clears
+the reference and leaves your draft intact. Click a reply count to open the
+exchange or click a reply’s parent link to jump back. Dot receives a short
+excerpt with the message. Thread links are local to this Mac and its cached
+conversation.
+
+Attach up to ten files of 20 MiB each. UTF-8 source code, JSON, YAML and logs
+keep their names and bytes and travel as plain text. Click a three-line code
+preview to open the file in Quick Look. In Markdown code blocks, toggle wrapping,
+copy the original code or choose **Save as File**. Switch between List and
+Gallery in **Conversation → Files**.
+
 Search **Saved Messages** and **Files** in the **Conversation** menu and sort
 by date or alphabetically. Drag an attachment card from chat or **Files** onto the
 desktop or into a writable Finder folder to save a copy.
@@ -187,6 +209,27 @@ when their messages are available locally or downloaded again.
 When you return after time away, dotChat checks for missed pages of replies.
 If a delivery check fails, the original message stays unconfirmed. Use **Check
 and retry** to check its original request ID again before sending another copy.
+
+## Software updates
+
+**Settings → Updates** checks the latest stable GitHub Release at startup and
+daily while running. Turn automatic checks off there or use **Check for Updates**
+from the app menu. Installation requires your confirmation and restarts dotChat.
+
+For private releases, choose **Create a fine-grained token**, restrict the token
+to **fuckmaz/dotChat** and give **Contents** read-only access. Keep the required
+read-only Metadata permission. Save through the secure field in **Settings →
+Updates**. The token stays in macOS Keychain. Use **Forget Token** to remove the
+local copy and GitHub settings to revoke access. A public release needs no token.
+
+On the signing Mac, `./scripts/package.sh` produces an archive, a SHA-256
+checksum and a detached Ed25519 signature. A release must have a stable tag
+such as `v0.1.25`, the matching `dotChat-0.1.25-macOS-arm64.zip` and its
+`.zip.sig`. Keep the signing seed in the private Application Support directory
+outside this repository and back it up securely. Without that seed, packaging
+produces a local build only. The app verifies the signature before extraction
+and checks the bundle, version, architecture and minimum OS before replacement.
+These local builds use ad hoc macOS signing and have no Apple notarization.
 
 ## Development
 

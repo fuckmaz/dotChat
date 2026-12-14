@@ -79,7 +79,7 @@ extension UpdateTests {
         let staged = try update.stage(bytes, signature: signature, beside: target)
         #expect(FileManager.default.fileExists(atPath: staged.appendingPathComponent("Contents/MacOS/dotChat").path))
         #expect(!FileManager.default.fileExists(atPath: target.path))
-        let wrong = ReleaseUpdate(version: "0.1.26", archive: archive, signature: sig)
+        let wrong = ReleaseUpdate(version: expected + ".1", archive: archive, signature: sig)
         #expect(throws: UpdateFailure.self) { try wrong.stage(bytes, signature: signature, beside: target) }
         print("Verified staged fixture and rejected signed version mismatch")
     }

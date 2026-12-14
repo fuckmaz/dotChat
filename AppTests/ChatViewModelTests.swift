@@ -841,3 +841,24 @@ private actor OfflineIdentityService: DotService {
         }
     }
 }
+
+@Test @MainActor func renderCodeReplyDraft() async throws {
+    let directory = URL.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+    try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: false)
+    defer { try? FileManager.default.removeItem(at: directory) }
+    let file = directory.appendingPathComponent("Backoff.swift")
+    try Data("func delay(_ retry: Int) -> Int {\n    min(30, 1 << retry)\n}\n".utf8).write(to: file)
+    for width: CGFloat in [400, 700] {
+        try await renderChatSnapshot(dark: width == 400, width: width, height: 610,
+                                     filename: "code-reply-\(Int(width)).png") { model in
+            let parent = Message(id: "original", senderID: "demo-dot", role: .assistant,
+                                 text: "How do you handle retries?")
+            var answer = Message(id: "reply", senderID: "demo-user", role: .user, text: "I cap the delay at 30 seconds.")
+            answer.reply = ReplyReference(parent: parent)
+            model.snapshot?.messages = [parent, answer]
+            model.startReply(parent)
+            model.draftAttachments = [PendingAttachment(id: UUID(), localURL: file)]
+            model.draft = "Here’s the retry logic."
+        }
+    }
+}
