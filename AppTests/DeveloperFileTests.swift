@@ -119,3 +119,56 @@ extension DeveloperFileTests {
         #expect(image.size.height > 100)
     }
 }
+
+extension DeveloperFileTests {
+    @Test func delayedDropProvidersCannotCrossConversationOrReleaseNewInput() async throws {
+        let model = ChatViewModel(service: MockDotService(), isDemo: true)
+        await model.start()
+        let composer = ComposerView(model: model)
+        model.draft = "Private"
+        let url = FileManager.default.temporaryDirectory.appendingPathComponent("\(UUID()).swift")
+        defer { try? FileManager.default.removeItem(at: url) }
+        try Data("let x = 1".utf8).write(to: url)
+        let png = NSItemProvider(item: Data([1, 2, 3]) as NSData, typeIdentifier: "public.png")
+        let file = NSItemProvider(object: url as NSURL)
+        let original = try #require(model.fileAccess)
+        #expect(composer.acceptDrops([png, file]))
+        #expect(!model.canSend)
+        // The provider callbacks hop to the main actor. Change accounts before
+        // yielding the actor, just as a restored snapshot can during connect.
+        var next = MockDotService.session
+        next.account.accountID = "another-account"
+        model.snapshot = ConversationSnapshot(session: next)
+        model.draft = "Separate draft"
+        #expect(model.canSend)
+        #expect(model.fileAccess != original)
+        let current = try #require(model.beginAttachmentInput())
+        try await Task.sleep(for: .milliseconds(100))
+        #expect(model.draftAttachments.isEmpty)
+        #expect(!model.canSend)
+        await model.finishAttachmentInput(current)
+        #expect(model.canSend)
+        #expect(composer.acceptDrops([png, file]))
+        for _ in 0..<100 where !model.canSend { try await Task.sleep(for: .milliseconds(20)) }
+        #expect(model.canSend)
+        #expect(Set(model.draftAttachments.map(\.name)) == Set(["Pasted image.png", url.lastPathComponent]))
+        await model.disconnect()
+    }
+
+    @Test func stalePanelAndDropCannotWriteOnReconnectToSameAccount() async throws {
+        let model = ChatViewModel(service: MockDotService(), isDemo: true)
+        await model.start()
+        let origin = try #require(model.fileAccess)
+        let input = try #require(model.beginAttachmentInput())
+        await model.disconnect(clearView: false)
+        #expect(model.fileAccess != origin)
+        await model.connect()
+        #expect(model.fileAccess?.key == origin.key)
+        #expect(model.fileAccess?.session != origin.session)
+        await model.finishAttachmentInput(input, png: Data([1]))
+        #expect(model.draftAttachments.isEmpty)
+        await model.disconnect()
+        model.addPastedImage(Data([1]))
+        #expect(model.draftAttachments.isEmpty)
+    }
+}

@@ -17,10 +17,44 @@ public enum MessageReconciler {
         }
     }
 
+    // Acknowledgments and later history pages may contain a bare file_id.
+    // Only recover metadata for the exact file in this conversation.
+    private static func restoringFileMetadata(_ updates: [Message], in snapshot: ConversationSnapshot) -> [Message] {
+        let ids = Set(updates.flatMap(\.attachments).compactMap(\.fileID))
+        guard !ids.isEmpty else { return updates }
+        var known: [String: AttachmentReference] = [:]
+        for message in snapshot.messages {
+            for file in message.attachments {
+                if let id = file.fileID, ids.contains(id) { known[id] = file }
+            }
+        }
+        for pending in snapshot.pendingSends {
+            for file in pending.attachments.compactMap(\.uploaded) where ids.contains(file.id) {
+                known[file.id] = file.reference
+            }
+        }
+        guard !known.isEmpty else { return updates }
+        return updates.map { message in
+            var result = message
+            result.attachments = message.attachments.map { file in
+                guard let id = file.fileID, let previous = known[id] else { return file }
+                var restored = file
+                if file.name == "Attachment" || file.name.isEmpty { restored.name = previous.name }
+                if file.mimeType == nil {
+                    restored.mimeType = previous.mimeType
+                    restored.kind = previous.kind
+                }
+                restored.byteCount = file.byteCount ?? previous.byteCount
+                return restored
+            }
+            return result
+        }
+    }
+
     public static func apply(_ updates: [Message], to snapshot: inout ConversationSnapshot) {
         // The acknowledgment can arrive over the event stream, from send, or during retry.
         // Subsequent refreshes match by server message ID in merge.
-        let incoming = updates.map { message in
+        let incoming = restoringFileMetadata(updates, in: snapshot).map { message in
             guard message.role == .user else { return message }
             let pending = snapshot.pendingSends.first { $0.id == message.requestID }
             return message.restoringReply(pending?.reply ?? snapshot.bookmarks?[message.id]?.reply)

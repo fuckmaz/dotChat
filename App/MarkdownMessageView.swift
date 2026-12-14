@@ -2,6 +2,10 @@ import AppKit
 import Markdown
 import SwiftUI
 
+extension EnvironmentValues {
+    @Entry var codeFileModel: ChatViewModel?
+}
+
 struct MarkdownMessageView: View {
     let source: String
     var body: some View {
@@ -80,6 +84,7 @@ private struct CodeBlockView: View {
     let code: String
     let language: String?
     @State private var copyRequest: UUID?
+    @Environment(\.codeFileModel) private var model
     @State private var wraps = true
     @State private var saveError: String?
     @Environment(\.colorScheme) private var scheme
@@ -94,10 +99,11 @@ private struct CodeBlockView: View {
     }
 
     private func save() {
+        guard let model, let origin = model.fileAccess else { return }
         let panel = NSSavePanel()
         panel.nameFieldStringValue = CodeSyntax.filename(language)
-        panel.begin { response in
-            guard response == .OK, let url = panel.url else { return }
+        panel.begin { [weak model] response in
+            guard response == .OK, let url = panel.url, model?.fileAccess == origin else { return }
             do { try CodeSyntax.write(code, to: url) }
             catch { saveError = error.localizedDescription }
         }

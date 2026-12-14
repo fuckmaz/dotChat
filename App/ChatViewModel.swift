@@ -12,6 +12,7 @@ final class ChatViewModel {
     var snapshot: ConversationSnapshot? {
         didSet {
             if oldValue?.session.conversationKey != snapshot?.session.conversationKey {
+                invalidateFileAccess()
                 prompts.selectConversation(snapshot?.session.conversationKey.storageKey)
                 showingPrompts = false
             }
@@ -233,6 +234,7 @@ final class ChatViewModel {
     func lockConversation() {
         guard access.enabled else { return }
         access.lock()
+        invalidateFileAccess()
         if QLPreviewPanel.sharedPreviewPanelExists() { QLPreviewPanel.shared()?.orderOut(nil) }
         showingPrompts = false
         presentedThread = nil
@@ -441,7 +443,7 @@ final class ChatViewModel {
         else { await connect() }
     }
     var canSend: Bool {
-        !access.locked && !showingSearch && status == .connected && !isConnecting && snapshot != nil && !isSending && (!draft.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty || !draftAttachments.isEmpty)
+        attachmentInputs.isEmpty && !access.locked && !showingSearch && status == .connected && !isConnecting && snapshot != nil && !isSending && (!draft.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty || !draftAttachments.isEmpty)
     }
     var connectionLabel: String {
         status == .connected ? (isDemo ? "Preview conversation" : "Connected") : statusLabel
@@ -765,28 +767,57 @@ final class ChatViewModel {
         }
     }
 
+    struct FileAccess: Equatable {
+        let session: UUID
+        let key: ConversationKey
+        let revision: UUID
+    }
+
+    private var fileRevision = UUID()
+    private var attachmentInputs: [UUID: FileAccess] = [:]
+    var fileAccess: FileAccess? {
+        guard !access.locked, let key = session?.conversationKey else { return nil }
+        return FileAccess(session: generation, key: key, revision: fileRevision)
+    }
+
+    private func invalidateFileAccess() {
+        fileRevision = UUID()
+        attachmentInputs.removeAll()
+    }
+
+    // Reserve the draft synchronously, before any provider, panel or paste callback
+    // can yield to Return. A stale completion only releases its own reservation.
+    func beginAttachmentInput() -> UUID? {
+        guard let origin = fileAccess else { return nil }
+        let id = UUID()
+        attachmentInputs[id] = origin
+        return id
+    }
+
     func chooseAttachments() {
+        guard let input = beginAttachmentInput() else { return }
         let panel = NSOpenPanel()
         panel.canChooseDirectories = false
         panel.allowsMultipleSelection = true
         panel.prompt = "Attach"
-        let token = generation
         panel.message = "Choose up to 10 images, documents or UTF-8 code files, 20 MiB each."
         panel.begin { [weak self] response in
-            guard response == .OK else { return }
-            let urls = panel.urls
-            Task { @MainActor in
-                guard let self, self.generation == token else { return }
-                await self.addAttachments(urls)
-            }
+            let urls = response == .OK ? panel.urls : []
+            Task { @MainActor in await self?.finishAttachmentInput(input, files: urls) }
         }
     }
 
     func addAttachments(_ urls: [URL]) async {
-        let token = generation
-        guard let key = session?.conversationKey, !access.locked else { return }
+        guard let input = beginAttachmentInput() else { return }
+        await finishAttachmentInput(input, files: urls)
+    }
+
+    func finishAttachmentInput(_ input: UUID, files urls: [URL] = [], png: Data? = nil) async {
+        defer { attachmentInputs[input] = nil }
+        guard let origin = attachmentInputs[input], origin == fileAccess, !Task.isCancelled else { return }
+        if let png { addPastedImage(png) }
         for url in urls {
-            guard isCurrent(token, key: key), !access.locked else { return }
+            guard origin == fileAccess, !Task.isCancelled else { return }
             guard draftAttachments.count < AttachmentPolicy.maxCount else {
                 notice = "You can attach up to 10 files per message."
                 break
@@ -808,7 +839,7 @@ final class ChatViewModel {
                         throw error
                     }
                 }.value
-                guard isCurrent(token, key: key), !access.locked, !Task.isCancelled else {
+                guard origin == fileAccess, !Task.isCancelled else {
                     cleanStagedFiles([file])
                     return
                 }
@@ -820,12 +851,13 @@ final class ChatViewModel {
                 draftAttachments.append(file)
                 scheduleSave()
             } catch {
-                if isCurrent(token, key: key) { notice = error.localizedDescription }
+                if origin == fileAccess { notice = error.localizedDescription }
             }
         }
     }
 
     func addPastedImage(_ data: Data, isScreenshot: Bool = false) {
+        guard fileAccess != nil else { return }
         guard !data.isEmpty, draftAttachments.count < AttachmentPolicy.maxCount, data.count <= AttachmentPolicy.maxBytes else {
             notice = "Choose up to 10 files, 20 MiB each."; return
         }
@@ -981,6 +1013,7 @@ final class ChatViewModel {
     }
 
     private func resetSessionOperations() {
+        invalidateFileAccess()
         fullSaveNeeded = true
         isLoadingOlder = false
         refreshing = false

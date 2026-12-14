@@ -55,3 +55,28 @@ struct DeveloperAttachmentTests {
         #expect(throws: DotChatError.self) { try AttachmentPolicy.read(other) }
     }
 }
+
+extension DeveloperAttachmentTests {
+    @Test func metadataSurvivesBareAcknowledgmentsAndHistoryRefresh() throws {
+        let session = MockDotService.session
+        let sent = UploadedAttachment(id: "file-1", name: "Retry.swift", mimeType: "text/plain", byteCount: 123)
+        let file = PendingAttachment(localURL: temporary("swift"), uploaded: sent)
+        let pending = PendingSend(text: "Try", attachments: [file])
+        var snapshot = ConversationSnapshot(session: session, pendingSends: [pending])
+        let content = #"{"attachments":[{"type":"file","file_id":"file-2","file":{"size_bytes":42}},{"type":"file","file_id":"file-1"}]}"#
+        let attachments = try JSONDecoder().decode(WireContent.self, from: Data(content.utf8)).attachments
+            .enumerated().map { $0.element.domain(messageID: "m", index: $0.offset) }
+        let message = Message(id: "m", senderID: session.user.id, role: .user, text: "Try",
+                              attachments: attachments, requestID: pending.id)
+        for _ in 0..<2 {
+            MessageReconciler.apply([message], to: &snapshot)
+            let files = try #require(snapshot.messages.first?.attachments)
+            #expect(files[0].name == "Attachment")
+            #expect(files[0].byteCount == 42)
+            #expect(files[1].name == "Retry.swift")
+            #expect(files[1].mimeType == "text/plain")
+            #expect(files[1].byteCount == 123)
+            #expect(files[1].id == "m-1")
+        }
+    }
+}

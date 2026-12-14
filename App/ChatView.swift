@@ -571,7 +571,7 @@ struct MessageRow: View {
                     if !message.text.isEmpty {
                         Group {
                             if isUser { FindText(message.text).textSelection(.enabled) }
-                            else { MarkdownMessageView(source: message.text) }
+                            else { MarkdownMessageView(source: message.text).environment(\.codeFileModel, model) }
                         }.lineSpacing(3)
                          .environment(\.findPhrase, model.searchAttachmentsOnly ? "" : query)
                     }

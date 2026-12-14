@@ -34,6 +34,26 @@ struct ComposerAcceptanceTests {
         await model.disconnect()
     }
 
+    @Test func returnCannotSplitAnAttachmentBatch() async throws {
+        let harness = try await ComposerHarness.make()
+        defer { harness.close() }
+        let model = harness.model
+        model.draft = "Send together"
+        try await harness.settle { harness.editor.string == model.draft }
+        let file = FileManager.default.temporaryDirectory.appendingPathComponent("\(UUID()).swift")
+        defer { try? FileManager.default.removeItem(at: file) }
+        try Data("func run() {}".utf8).write(to: file)
+        harness.editor.sendWithCommandReturn = false
+        harness.editor.onFiles?([file, file, file])
+        #expect(!model.canSend)
+        harness.editor.keyDown(with: try keyEvent(keyCode: 36, window: harness.window))
+        #expect(model.draft == "Send together")
+        #expect(!model.isSending)
+        try await harness.settle { model.draftAttachments.count == 3 && model.canSend }
+        #expect(model.snapshot?.pendingSends.isEmpty == true)
+        await model.disconnect()
+    }
+
     @Test func returnAndKeypadReturnSendWithoutInsertingNewlines() async throws {
         let harness = try await ComposerHarness.make()
         defer { harness.close() }

@@ -135,17 +135,21 @@ struct WireAttachment: Sendable {
     let threadID: String?
     let name: String?
     let mime: String?
+    let byteCount: Int64?
     init(_ raw: WireJSON) {
         type = raw["type"].string ?? "unknown"
         fileID = raw["file_id"].string
         threadID = raw["thread_id"].string
         name = raw["file"]["name"].string ?? raw["name"].string
         mime = raw["file"]["mime_type"].string ?? raw["mime_type"].string
+        let size = raw["file"]["size_bytes"].int ?? raw["size_bytes"].int
+            ?? raw["file"]["size"].int ?? raw["size"].int
+        byteCount = size.flatMap { $0 >= 0 ? Int64($0) : nil }
     }
     func domain(messageID: String, index: Int) -> AttachmentReference {
         if type == "file", let fileID {
             return AttachmentReference(id: "\(messageID)-\(index)", fileID: fileID,
-                                       name: name ?? "Attachment", mimeType: mime,
+                                       name: name ?? "Attachment", mimeType: mime, byteCount: byteCount,
                                        kind: mime?.hasPrefix("image/") == true ? .image : .file)
         }
         if type == "thread", let threadID,

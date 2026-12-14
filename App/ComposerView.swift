@@ -121,21 +121,28 @@ struct ComposerView: View {
             }
         }
         .onDrop(of: [.fileURL, .png], isTargeted: $dropTargeted) { providers in
-            for provider in providers {
-                if provider.hasItemConformingToTypeIdentifier("public.file-url") {
-                    _ = provider.loadObject(ofClass: URL.self) { url, _ in
-                        guard let url else { return }
-                        Task { @MainActor in await model.addAttachments([url]) }
-                    }
-                } else if provider.hasItemConformingToTypeIdentifier("public.png") {
-                    provider.loadDataRepresentation(forTypeIdentifier: "public.png") { data, _ in
-                        guard let data else { return }
-                        Task { @MainActor in model.addPastedImage(data) }
-                    }
+            acceptDrops(providers)
+        }
+    }
+
+    func acceptDrops(_ providers: [NSItemProvider]) -> Bool {
+        var accepted = false
+        for provider in providers {
+            let isFile = provider.hasItemConformingToTypeIdentifier(UTType.fileURL.identifier)
+            guard isFile || provider.hasItemConformingToTypeIdentifier(UTType.png.identifier),
+                  let input = model.beginAttachmentInput() else { continue }
+            accepted = true
+            if isFile {
+                _ = provider.loadObject(ofClass: URL.self) { [weak model] url, _ in
+                    Task { @MainActor in await model?.finishAttachmentInput(input, files: url.map { [$0] } ?? []) }
+                }
+            } else {
+                provider.loadDataRepresentation(forTypeIdentifier: UTType.png.identifier) { [weak model] data, _ in
+                    Task { @MainActor in await model?.finishAttachmentInput(input, png: data) }
                 }
             }
-            return !providers.isEmpty
         }
+        return accepted
     }
 
     private var editor: some View {
@@ -180,7 +187,10 @@ struct ComposerView: View {
                                if model.showingSearch { model.openSearch() }
                                else if !handlePromptKey(36) { model.send() }
                            }, onChange: { model.draftChanged() },
-                           onFiles: { urls in Task { await model.addAttachments(urls) } },
+                           onFiles: { urls in
+                               guard let input = model.beginAttachmentInput() else { return }
+                               Task { await model.finishAttachmentInput(input, files: urls) }
+                           },
                            onImage: { model.addPastedImage($0) })
                 // A different account or room must never inherit an active
                 // input-method composition, even when both drafts are empty.
