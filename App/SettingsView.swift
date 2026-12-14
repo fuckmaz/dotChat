@@ -10,6 +10,8 @@ struct SettingsView: View {
     @AppStorage("replyNotifications") private var replyNotifications = false
     @AppStorage("replyNotificationPreviews") private var replyNotificationPreviews = false
     @AppStorage(ChatShortcut.preferenceKey) private var globalShortcut = true
+    @AppStorage(ChatShortcut.screenshotPreferenceKey) private var screenshotShortcut = true
+    @AppStorage(MacDraftInput.editorPreference) private var editScreenshots = false
     @State private var managingPrompts = false
     @State private var notificationStatus: String?
     @State private var requestingNotifications = false
@@ -89,6 +91,9 @@ struct SettingsView: View {
             }.formStyle(.grouped).tabItem { Label("Appearance", systemImage: "circle.lefthalf.filled") }.tag(Tab.appearance)
 
             Form {
+                Section("Startup") {
+                    LoginItemSettings(demo: model.isDemo)
+                }
                 Section("Shortcuts") {
                     Toggle("Show or hide dotChat with ⌃⌥D", isOn: Binding(
                         get: { globalShortcut },
@@ -101,6 +106,21 @@ struct SettingsView: View {
                         Text("Shortcut unavailable. Free Control–Option–D and re-enable it here.")
                             .font(.caption).foregroundStyle(.secondary)
                     }
+                    Toggle("Screenshot to Dot with ⌃⌥S", isOn: Binding(
+                        get: { screenshotShortcut },
+                        set: { enabled in
+                            screenshotShortcut = enabled
+                            ChatShortcut.screenshot.register(enabled)
+                        }))
+                        .disabled(model.isDemo)
+                    if screenshotShortcut && ChatShortcut.screenshot.unavailable {
+                        Text("Shortcut unavailable. Free Control–Option–S and re-enable it here.")
+                            .font(.caption).foregroundStyle(.secondary)
+                    }
+                    Toggle("Edit screenshots before attaching", isOn: $editScreenshots)
+                        .disabled(model.isDemo)
+                    Text("Crop, highlight or redact before adding a screenshot to your draft. To add selected text, choose Services → Ask Dot in another app.")
+                        .font(.caption).foregroundStyle(.secondary)
                     Button("Manage Reusable Prompts…") { managingPrompts = true }
                         .disabled(model.session == nil)
                 }

@@ -1,4 +1,5 @@
 import AppKit
+import DotChatCore
 import SwiftUI
 import UserNotifications
 
@@ -33,22 +34,37 @@ struct DotChatApp: App {
     @AppStorage(ChatTextSize.preferenceKey) private var textSize = ChatTextSize.standard.rawValue
     @AppStorage("appearance") private var appearance = "system"
     @AppStorage(ChatShortcut.preferenceKey) private var globalShortcut = true
+    @AppStorage(ChatShortcut.screenshotPreferenceKey) private var screenshotShortcut = true
     @Environment(\.openWindow) private var openWindow
 
-    init() {
+    static var isDemo: Bool {
         let arguments = ProcessInfo.processInfo.arguments
         let testHost = ProcessInfo.processInfo.environment["XCTestConfigurationFilePath"] != nil
-        let demo = arguments.contains("--demo") || arguments.contains("--ui-testing") || testHost
-        _model = State(initialValue: ChatViewModel(isDemo: demo))
+        return arguments.contains("--demo") || arguments.contains("--ui-testing") || testHost
+    }
+
+    init() {
+        _model = State(initialValue: ChatViewModel(isDemo: Self.isDemo))
     }
 
     var body: some Scene {
         Window("dotChat", id: "chat") {
+            @Bindable var input = delegate.input
             ConversationWindow(model: model)
                 .modifier(UpdateAlerts(model: model))
                 .task(id: model.access.locked) {
                     if !model.access.locked { await GitHubUpdates.shared.scheduledChecks(model) }
                 }
+                .sheet(item: $input.editing) { shot in
+                    if model.generation == shot.generation, model.canAcceptInput(for: shot.key) {
+                        ScreenshotEditor(image: shot.image) { png in
+                            input.attach(png, screenshot: shot, to: model)
+                        }
+                    }
+                }
+                .onChange(of: model.session?.conversationKey) { _, _ in input.route(to: model) }
+                .onChange(of: model.status) { _, _ in input.route(to: model) }
+                .onChange(of: model.isConnecting) { _, _ in input.route(to: model) }
                 .preferredColorScheme(appearance == "light" ? .light : appearance == "dark" ? .dark : nil)
                 .onAppear {
                     delegate.model = model
@@ -56,10 +72,14 @@ struct DotChatApp: App {
                     if !model.isDemo {
                         ChatShortcut.shared.toggle = { [weak target = delegate] in target?.toggleChat() }
                         ChatShortcut.shared.register(globalShortcut)
+                        ChatShortcut.screenshot.toggle = { [weak target = delegate] in target?.screenshotToDot() }
+                        ChatShortcut.screenshot.register(screenshotShortcut)
+                        input.route(to: model)
                     }
                     delegate.routeNotification()
                 }
                 .onChange(of: model.access.locked) { _, locked in
+                    input.route(to: model)
                     if !locked {
                         delegate.routeNotification()
                         if model.session != nil && !model.isConnecting {
@@ -109,6 +129,8 @@ struct DotChatApp: App {
                         Button("Lock Conversation") { model.lockConversation() }
                         Divider()
                     }
+                    Button("Screenshot to Dot…") { delegate.screenshotToDot() }
+                        .disabled(model.isDemo || model.session == nil || delegate.input.capturing || delegate.input.editing != nil)
                     Button("Saved Messages…") { openWindow(id: "chat"); model.libraryTab = .saved }
                         .keyboardShortcut("s", modifiers: [.command, .shift]).disabled(model.session == nil)
                     Button("Reusable Prompts…") { openWindow(id: "chat"); model.showingPrompts = true }
@@ -143,9 +165,36 @@ struct DotChatApp: App {
 
 @MainActor
 final class DotChatAppDelegate: NSObject, NSApplicationDelegate, UNUserNotificationCenterDelegate {
+    let input = MacDraftInput()
     weak var model: ChatViewModel?
     var showChat: (() -> Void)?
     private var notificationTarget: (messageID: String, key: String)?
+
+    func applicationWillFinishLaunching(_ notification: Notification) {
+        if !DotChatApp.isDemo { NSApp.servicesProvider = self }
+    }
+
+    @objc(askDot:userData:error:)
+    func askDot(_ pasteboard: NSPasteboard, userData: String?, error: AutoreleasingUnsafeMutablePointer<NSString?>) {
+        guard !DotChatApp.isDemo else { return }
+        revealChat()
+        let previous = UserDefaults.standard.data(forKey: "lastConversationKey")
+            .flatMap { try? JSONDecoder().decode(ConversationKey.self, from: $0) }
+        guard let key = model?.session?.conversationKey ?? previous else {
+            error.pointee = "Connect dotChat first, then choose Ask Dot again."
+            return
+        }
+        guard let text = pasteboard.string(forType: .string), input.queue(text, for: key) else {
+            error.pointee = "Select some text to add to your dotChat draft."
+            return
+        }
+        if let model { input.route(to: model) }
+    }
+
+    func screenshotToDot() {
+        guard let model else { return }
+        input.capture(in: model) { [weak self] in self?.revealChat() }
+    }
 
     func applicationDidFinishLaunching(_ notification: Notification) {
         if let icon = DotChatIcon.image { NSApp.applicationIconImage = icon }
@@ -171,13 +220,18 @@ final class DotChatAppDelegate: NSObject, NSApplicationDelegate, UNUserNotificat
         if NSApp.isActive, let window, window.isVisible, !window.isMiniaturized {
             NSApp.hide(nil)
         } else {
-            NSApp.unhide(nil)
-            NSApp.activate()
-            if let window, window.isMiniaturized { window.deminiaturize(nil) }
-            showChat?()
-            window?.makeKeyAndOrderFront(nil)
+            revealChat()
             if model?.access.locked == false { model?.focusComposer() }
         }
+    }
+
+    private func revealChat() {
+        NSApp.unhide(nil)
+        NSApp.activate()
+        let window = NSApp.windows.first { $0.identifier?.rawValue == "dotChatMainWindow" }
+        if let window, window.isMiniaturized { window.deminiaturize(nil) }
+        showChat?()
+        window?.makeKeyAndOrderFront(nil)
     }
 
     nonisolated func userNotificationCenter(_ center: UNUserNotificationCenter,

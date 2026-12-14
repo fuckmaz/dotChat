@@ -98,7 +98,7 @@ final class ChatViewModel {
     @ObservationIgnored private var refreshTask: Task<Void, Never>?
     @ObservationIgnored private var refreshRequested = false
     @ObservationIgnored private var changedMessageIDs: Set<String> = []
-    @ObservationIgnored private var generation = UUID()
+    @ObservationIgnored private(set) var generation = UUID()
     @ObservationIgnored private var started = false
     @ObservationIgnored private let demoStagingRoot: URL?
     @ObservationIgnored private let defaults: UserDefaults
@@ -824,13 +824,13 @@ final class ChatViewModel {
         }
     }
 
-    func addPastedImage(_ data: Data) {
+    func addPastedImage(_ data: Data, isScreenshot: Bool = false) {
         guard !data.isEmpty, draftAttachments.count < AttachmentPolicy.maxCount, data.count <= AttachmentPolicy.maxBytes else {
             notice = "Choose up to 10 files, 20 MiB each."; return
         }
         do {
             let id = UUID()
-            let url = try stagingDirectory(for: id).appendingPathComponent("Pasted image.png")
+            let url = try stagingDirectory(for: id).appendingPathComponent(isScreenshot ? "Screenshot.png" : "Pasted image.png")
             try data.write(to: url, options: [.atomic])
             try FileManager.default.setAttributes([.posixPermissions: 0o600], ofItemAtPath: url.path)
             draftAttachments.append(PendingAttachment(id: id, localURL: url))

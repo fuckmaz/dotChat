@@ -38,6 +38,7 @@ targets:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: io.github.fuckmaz.dotchat
         PRODUCT_NAME: dotChat
+        INFOPLIST_FILE: Services.plist
         ASSETCATALOG_COMPILER_APPICON_NAME: dotChatMonochrome
         INFOPLIST_KEY_LSApplicationCategoryType: public.app-category.productivity
         INFOPLIST_KEY_NSPrincipalClass: NSApplication
