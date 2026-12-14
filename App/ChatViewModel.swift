@@ -104,10 +104,11 @@ final class ChatViewModel {
     @ObservationIgnored private let demoStagingRoot: URL?
     @ObservationIgnored private let defaults: UserDefaults
 
-    init(service: (any DotService)? = nil, isDemo: Bool = false, cache: ConversationCache? = nil, defaults: UserDefaults = .standard) {
+    init(service: (any DotService)? = nil, isDemo: Bool = false, cache: ConversationCache? = nil,
+         defaults: UserDefaults = .standard, access: ConversationLock? = nil) {
         self.isDemo = isDemo
         prompts = PromptLibrary(defaults: isDemo ? nil : defaults)
-        access = ConversationLock(defaults: defaults, demo: isDemo)
+        self.access = access ?? ConversationLock(defaults: defaults, demo: isDemo)
         self.defaults = defaults
         demoStagingRoot = isDemo ? FileManager.default.temporaryDirectory.appendingPathComponent("dotChat-demo-\(UUID().uuidString)/Staged", isDirectory: true) : nil
         let savedPath = defaults.string(forKey: "codexPath") ?? ""

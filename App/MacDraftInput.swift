@@ -3,8 +3,17 @@ import DotChatCore
 import ImageIO
 
 extension ChatViewModel {
+    var hasDraftOverlay: Bool {
+        showingPrompts || presentedThread != nil || libraryTab != nil || previewURL != nil
+    }
+
     func canAcceptInput(for key: ConversationKey) -> Bool {
-        !access.locked && !isConnecting && status == .connected && session?.conversationKey == key
+        !hasDraftOverlay && !access.locked && !isConnecting && status == .connected && session?.conversationKey == key
+    }
+
+    var screenshotTarget: MacDraftInput.Target? {
+        guard let key = session?.conversationKey, canAcceptInput(for: key) else { return nil }
+        return .init(key: key, generation: generation, lockRevision: access.revision)
     }
 }
 
@@ -12,15 +21,23 @@ extension ChatViewModel {
 final class MacDraftInput {
     static let editorPreference = "editScreenshotsBeforeAttaching"
 
+    // A lock followed by an unlock must invalidate a capture even if SwiftUI
+    // coalesces both transitions and the conversation is still connected.
+    struct Target: Equatable {
+        let key: ConversationKey
+        let generation: UUID
+        let lockRevision: Int
+    }
+
     struct Screenshot: Identifiable {
         let id = UUID()
         let image: CGImage
-        let key: ConversationKey
-        let generation: UUID
+        let target: Target
     }
 
     var editing: Screenshot?
     private(set) var capturing = false
+    private var focusAfterEditing: Target?
     private var selection: (key: ConversationKey, text: String)?
     private var expiry: Task<Void, Never>?
 
@@ -39,7 +56,7 @@ final class MacDraftInput {
     }
 
     func route(to model: ChatViewModel) {
-        if let editing, editing.generation != model.generation || !model.canAcceptInput(for: editing.key) {
+        if let editing, editing.target != model.screenshotTarget {
             self.editing = nil
         }
         guard let selection else { return }
@@ -49,7 +66,7 @@ final class MacDraftInput {
             model.notice = "The conversation changed. Select the text again to use Ask Dot."
             return
         }
-        guard model.canAcceptInput(for: selection.key) else { return }
+        guard editing == nil, model.canAcceptInput(for: selection.key) else { return }
         self.selection = nil
         expiry?.cancel()
         model.draft += (model.draft.isEmpty ? "" : "\n\n") + selection.text
@@ -59,9 +76,11 @@ final class MacDraftInput {
 
     func capture(in model: ChatViewModel, reveal: @escaping () -> Void) {
         guard !model.isDemo, !capturing, editing == nil else { return }
-        guard let key = model.session?.conversationKey, model.canAcceptInput(for: key) else {
+        guard let target = model.screenshotTarget else {
             reveal()
-            model.notice = "Unlock and connect dotChat, then try Screenshot to Dot again."
+            model.notice = model.hasDraftOverlay
+                ? "Close the open panel, then try Screenshot to Dot again."
+                : "Unlock and connect dotChat, then try Screenshot to Dot again."
             return
         }
         guard model.draftAttachments.count < 10 else {
@@ -69,7 +88,6 @@ final class MacDraftInput {
             model.notice = "You can attach up to 10 files per message."
             return
         }
-        let token = model.generation
         let edit = UserDefaults.standard.bool(forKey: Self.editorPreference)
         capturing = true
         Task {
@@ -79,15 +97,12 @@ final class MacDraftInput {
                 for _ in 0..<100 where NSEvent.modifierFlags.contains(.control) {
                     try await Task.sleep(for: .milliseconds(25))
                 }
-                guard !NSEvent.modifierFlags.contains(.control), model.generation == token,
-                      model.canAcceptInput(for: key), let image = try await Self.captureRegion(),
-                      model.generation == token, model.canAcceptInput(for: key) else { return }
+                guard !NSEvent.modifierFlags.contains(.control), model.screenshotTarget == target,
+                      let image = try await Self.captureRegion(), model.screenshotTarget == target else { return }
                 reveal()
-                let shot = Screenshot(image: image, key: key, generation: token)
+                guard model.screenshotTarget == target else { return }
+                let shot = Screenshot(image: image, target: target)
                 if edit {
-                    model.libraryTab = nil
-                    model.showingPrompts = false
-                    model.previewURL = nil
                     editing = shot
                 } else if let png = ScreenshotEdit.export(image) {
                     attach(png, screenshot: shot, to: model)
@@ -95,7 +110,7 @@ final class MacDraftInput {
                     model.notice = "Couldn’t encode the screenshot."
                 }
             } catch {
-                guard model.generation == token, model.canAcceptInput(for: key) else { return }
+                guard model.screenshotTarget == target else { return }
                 reveal()
                 model.notice = "Couldn’t capture the selection. Check Screen Recording access in System Settings."
             }
@@ -103,9 +118,19 @@ final class MacDraftInput {
     }
 
     func attach(_ png: Data, screenshot: Screenshot, to model: ChatViewModel) {
-        guard model.generation == screenshot.generation, model.canAcceptInput(for: screenshot.key) else { return }
+        guard model.screenshotTarget == screenshot.target else { return }
+        guard editing == nil || editing?.id == screenshot.id else { return }
         model.addPastedImage(png, isScreenshot: true)
-        model.focusComposer()
+        if editing != nil { focusAfterEditing = screenshot.target }
+        else { model.focusComposer() }
+    }
+
+    func editorDismissed(in model: ChatViewModel) {
+        if let focusAfterEditing, model.screenshotTarget == focusAfterEditing {
+            model.focusComposer()
+        }
+        focusAfterEditing = nil
+        route(to: model)
     }
 
     @concurrent private static func captureRegion() async throws -> CGImage? {

@@ -88,8 +88,7 @@ struct MacInputTests {
         let model = ChatViewModel(isDemo: true)
         let input = MacDraftInput()
         await model.connect()
-        let key = try #require(model.session?.conversationKey)
-        let shot = MacDraftInput.Screenshot(image: image, key: key, generation: model.generation)
+        let shot = MacDraftInput.Screenshot(image: image, target: try #require(model.screenshotTarget))
         model.draft = "Existing draft"
         input.attach(png, screenshot: shot, to: model)
         let staged = try #require(model.draftAttachments.first)
@@ -103,6 +102,97 @@ struct MacInputTests {
         input.route(to: model)
         #expect(input.editing == nil)
         input.attach(png, screenshot: shot, to: model)
+        #expect(model.draftAttachments.isEmpty)
+        await model.disconnect()
+    }
+
+    @Test func externalInputWaitsForOpenSheetsWithoutDisturbingPromptEdits() async throws {
+        let model = ChatViewModel(isDemo: true)
+        let input = MacDraftInput()
+        await model.connect()
+        let key = try #require(model.session?.conversationKey)
+        let focus = model.focusRequest
+        model.draft = "Existing"
+        model.showingPrompts = true
+        #expect(input.queue("From Services", for: key))
+        input.route(to: model)
+        #expect(model.showingPrompts && !model.canAcceptInput(for: key))
+        #expect(model.draft == "Existing")
+        model.showingPrompts = false
+        model.presentedThread = try #require(model.messages.first)
+        input.route(to: model)
+        #expect(model.presentedThread != nil && !model.canAcceptInput(for: key))
+        #expect(model.draft == "Existing")
+        model.presentedThread = nil
+        model.libraryTab = .files
+        input.route(to: model)
+        #expect(model.libraryTab == .files && !model.canAcceptInput(for: key))
+        model.libraryTab = nil
+        model.previewURL = URL(filePath: "/tmp/example.png")
+        input.route(to: model)
+        #expect(model.previewURL != nil && !model.canAcceptInput(for: key))
+        #expect(model.focusRequest == focus && model.draft == "Existing")
+        model.previewURL = nil
+        input.route(to: model)
+        #expect(model.focusRequest != focus && model.draft == "Existing\n\nFrom Services")
+        await model.disconnect()
+    }
+
+    @Test func editorDefersServicesAndDirectCaptureRespectsNewSheet() async throws {
+        let model = ChatViewModel(isDemo: true)
+        let input = MacDraftInput()
+        await model.connect()
+        let key = try #require(model.session?.conversationKey)
+        let context = try #require(CGContext(data: nil, width: 10, height: 10, bitsPerComponent: 8, bytesPerRow: 0,
+            space: CGColorSpaceCreateDeviceRGB(), bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue))
+        let image = try #require(context.makeImage())
+        let png = try #require(ScreenshotEdit.export(image))
+        let shot = MacDraftInput.Screenshot(image: image, target: try #require(model.screenshotTarget))
+        input.editing = shot
+        #expect(input.queue("Selected", for: key))
+        input.route(to: model)
+        #expect(model.draft.isEmpty)
+        #expect(input.editing?.id == shot.id)
+        let beforeAttach = model.focusRequest
+        input.attach(png, screenshot: shot, to: model)
+        #expect(model.focusRequest == beforeAttach)
+        input.editing = nil
+        input.editorDismissed(in: model)
+        #expect(model.draft == "Selected")
+        #expect(model.focusRequest != beforeAttach)
+        model.removeAttachment(try #require(model.draftAttachments.first?.id))
+        model.showingPrompts = true
+        let focus = model.focusRequest
+        input.attach(png, screenshot: shot, to: model)
+        #expect(model.draftAttachments.isEmpty)
+        #expect(model.showingPrompts && model.focusRequest == focus)
+        await model.disconnect()
+    }
+
+    @Test func lockCycleInvalidatesCaptureDespiteSameAccountAndGeneration() async throws {
+        let name = UUID().uuidString
+        let defaults = try #require(UserDefaults(suiteName: name))
+        defer { defaults.removePersistentDomain(forName: name) }
+        let access = ConversationLock(defaults: defaults) { _ in true }
+        await access.setEnabled(true)
+        let model = ChatViewModel(isDemo: true, defaults: defaults, access: access)
+        let input = MacDraftInput()
+        await model.connect()
+        let target = try #require(model.screenshotTarget)
+        let context = try #require(CGContext(data: nil, width: 10, height: 10, bitsPerComponent: 8, bytesPerRow: 0,
+            space: CGColorSpaceCreateDeviceRGB(), bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue))
+        let image = try #require(context.makeImage())
+        let shot = MacDraftInput.Screenshot(image: image, target: target)
+        input.editing = shot
+        model.lockConversation()
+        #expect(model.screenshotTarget == nil)
+        await model.access.unlock()
+        let unlocked = try #require(model.screenshotTarget)
+        #expect(target.key == unlocked.key && target.generation == unlocked.generation)
+        #expect(target.lockRevision != unlocked.lockRevision)
+        input.route(to: model)
+        #expect(input.editing == nil)
+        input.attach(try #require(ScreenshotEdit.export(image)), screenshot: shot, to: model)
         #expect(model.draftAttachments.isEmpty)
         await model.disconnect()
     }

@@ -12,7 +12,7 @@ final class ConversationLock {
     private(set) var locked: Bool
     private(set) var checking = false
     private(set) var error: String?
-    private var revision = 0
+    private(set) var revision = 0
 
     init(defaults: UserDefaults, demo: Bool = false,
          authenticate: @escaping @MainActor (String) async throws -> Bool = { reason in

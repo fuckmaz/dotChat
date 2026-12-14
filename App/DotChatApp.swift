@@ -55,13 +55,15 @@ struct DotChatApp: App {
                 .task(id: model.access.locked) {
                     if !model.access.locked { await GitHubUpdates.shared.scheduledChecks(model) }
                 }
-                .sheet(item: $input.editing) { shot in
-                    if model.generation == shot.generation, model.canAcceptInput(for: shot.key) {
+                .sheet(item: $input.editing, onDismiss: { input.editorDismissed(in: model) }) { shot in
+                    if model.screenshotTarget == shot.target {
                         ScreenshotEditor(image: shot.image) { png in
                             input.attach(png, screenshot: shot, to: model)
                         }
                     }
                 }
+                .onChange(of: model.hasDraftOverlay) { _, _ in input.route(to: model) }
+                .onChange(of: model.access.revision) { _, _ in input.route(to: model) }
                 .onChange(of: model.session?.conversationKey) { _, _ in input.route(to: model) }
                 .onChange(of: model.status) { _, _ in input.route(to: model) }
                 .onChange(of: model.isConnecting) { _, _ in input.route(to: model) }
@@ -130,13 +132,13 @@ struct DotChatApp: App {
                         Divider()
                     }
                     Button("Screenshot to Dot…") { delegate.screenshotToDot() }
-                        .disabled(model.isDemo || model.session == nil || delegate.input.capturing || delegate.input.editing != nil)
+                        .disabled(model.isDemo || model.screenshotTarget == nil || delegate.input.capturing || delegate.input.editing != nil)
                     Button("Saved Messages…") { openWindow(id: "chat"); model.libraryTab = .saved }
-                        .keyboardShortcut("s", modifiers: [.command, .shift]).disabled(model.session == nil)
+                        .keyboardShortcut("s", modifiers: [.command, .shift]).disabled(model.session == nil || delegate.input.editing != nil)
                     Button("Reusable Prompts…") { openWindow(id: "chat"); model.showingPrompts = true }
-                        .disabled(model.session == nil)
+                        .disabled(model.session == nil || delegate.input.editing != nil)
                     Button("Files…") { openWindow(id: "chat"); model.libraryTab = .files }
-                        .disabled(model.session == nil)
+                        .disabled(model.session == nil || delegate.input.editing != nil)
                     Divider()
                     Button("Jump to Latest") { model.jumpToLatest() }
                         .keyboardShortcut("j", modifiers: [.command, .shift]).disabled(model.session == nil)
