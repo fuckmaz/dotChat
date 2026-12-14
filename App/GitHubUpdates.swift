@@ -1,18 +1,16 @@
 import AppKit
 import CryptoKit
 import Foundation
-import Security
 import SwiftUI
 
 enum UpdateFailure: LocalizedError {
-    case unpublished, metadata, signature, access, keychain, install, size, network
+    case metadata, signature, unavailable, rateLimit, install, size, network
     var errorDescription: String? {
         switch self {
-        case .unpublished: "Connected to GitHub. No stable release has been published yet."
         case .metadata: "The release is missing a matching signed Apple Silicon archive."
         case .signature: "The update signature is invalid. The app has not been changed."
-        case .access: "No published release is accessible. For a private repository, check the token and its Contents read permission."
-        case .keychain: "Couldn’t access the update token in Keychain."
+        case .unavailable: "The public release is unavailable. Try again later."
+        case .rateLimit: "GitHub is limiting update checks. Try again later or open Releases in your browser."
         case .install: "Couldn’t install the update. Check that dotChat is in a writable Applications folder."
         case .size: "The download size is invalid."
         case .network: "Couldn’t reach GitHub Releases. Try again later."
@@ -123,7 +121,7 @@ struct ReleaseUpdate: Sendable {
     }
 }
 
-// Release assets redirect to expiring signed URLs. Never forward the Keychain token.
+// Release assets redirect to expiring GitHub URLs. Start a fresh anonymous request.
 final class ReleaseClient: NSObject, URLSessionTaskDelegate, Sendable {
     static let repository = "fuckmaz/dotChat"
     func urlSession(_ session: URLSession, task: URLSessionTask,
@@ -131,18 +129,46 @@ final class ReleaseClient: NSObject, URLSessionTaskDelegate, Sendable {
                     newRequest request: URLRequest) async -> URLRequest? {
         guard let url = request.url, url.scheme == "https",
               let host = url.host, host.hasSuffix(".githubusercontent.com") else { return nil }
-        return URLRequest(url: url)
+        var redirect = URLRequest(url: url, timeoutInterval: 90)
+        redirect.httpShouldHandleCookies = false
+        return redirect
     }
 
-    func fetch(_ asset: GitHubRelease.Asset? = nil, token: String?, list: Bool = false) async throws -> Data {
+    static func request(for asset: GitHubRelease.Asset?) -> URLRequest {
         let path = asset.map { "assets/\($0.id)" } ?? "latest"
-        let base = "https://api.github.com/repos/\(Self.repository)/releases"
-        let url = URL(string: list ? base + "?per_page=1" : base + "/" + path)!
-        var request = URLRequest(url: url, timeoutInterval: 45)
+        let url = URL(string: "https://api.github.com/repos/\(repository)/releases/\(path)")!
+        var request = URLRequest(url: url, timeoutInterval: asset == nil ? 20 : 90)
+        request.httpShouldHandleCookies = false
         request.setValue(asset == nil ? "application/vnd.github+json" : "application/octet-stream", forHTTPHeaderField: "Accept")
         request.setValue("dotChat-macOS", forHTTPHeaderField: "User-Agent")
-        if let token { request.setValue("Bearer " + token, forHTTPHeaderField: "Authorization") }
+        return request
+    }
+
+    func fetch(_ asset: GitHubRelease.Asset? = nil) async throws -> Data {
+        try await Self.retryTransfer { try await self.download(asset) }
+    }
+
+    // Repeat the original GET once so the CDN redirect is refreshed as well.
+    static func retryTransfer(delay: Duration = .seconds(1), _ operation: () async throws -> Data) async throws -> Data {
+        try Task.checkCancellation()
+        do {
+            return try await operation()
+        } catch let error as URLError where [
+            .timedOut, .networkConnectionLost, .cannotConnectToHost, .secureConnectionFailed
+        ].contains(error.code) {
+            // An abrupt TLS disconnect can surface as secureConnectionFailed.
+            // Start a fresh validated session. Certificate errors still fail immediately.
+            try await Task.sleep(for: delay)
+            try Task.checkCancellation()
+            return try await operation()
+        }
+    }
+
+    private func download(_ asset: GitHubRelease.Asset?) async throws -> Data {
+        let request = Self.request(for: asset)
         let config = URLSessionConfiguration.ephemeral
+        config.timeoutIntervalForRequest = request.timeoutInterval
+        config.timeoutIntervalForResource = asset == nil ? 30 : 180
         config.urlCache = nil
         config.httpCookieStorage = nil
         config.urlCredentialStorage = nil
@@ -151,52 +177,14 @@ final class ReleaseClient: NSObject, URLSessionTaskDelegate, Sendable {
         let (file, response) = try await session.download(for: request)
         defer { try? FileManager.default.removeItem(at: file) }
         guard let http = response as? HTTPURLResponse else { throw UpdateFailure.network }
-        if http.statusCode == 404, asset == nil, !list {
-            // The latest endpoint uses 404 for both a private repo and an empty release list.
-            _ = try await fetch(token: token, list: true)
-            throw UpdateFailure.unpublished
+        if http.statusCode == 429 || (http.statusCode == 403 && http.value(forHTTPHeaderField: "X-RateLimit-Remaining") == "0") {
+            throw UpdateFailure.rateLimit
         }
-        if [401, 403, 404].contains(http.statusCode) { throw UpdateFailure.access }
+        if [401, 403, 404].contains(http.statusCode) { throw UpdateFailure.unavailable }
         guard http.statusCode == 200 else { throw UpdateFailure.network }
         let size = try file.resourceValues(forKeys: [.fileSizeKey]).fileSize ?? 0
         guard size > 0, asset.map({ size == $0.size }) ?? (size <= 2_097_152) else { throw UpdateFailure.size }
         return try Data(contentsOf: file)
-    }
-}
-
-enum UpdateCredential {
-    private static var query: [String: Any] {
-        [kSecClass as String: kSecClassGenericPassword,
-         kSecAttrService as String: "io.github.fuckmaz.dotchat.releases",
-         kSecAttrAccount as String: ReleaseClient.repository]
-    }
-
-    static func read() throws -> String? {
-        var request = query
-        request[kSecReturnData as String] = true
-        var item: CFTypeRef?
-        let status = SecItemCopyMatching(request as CFDictionary, &item)
-        if status == errSecItemNotFound { return nil }
-        guard status == errSecSuccess, let bytes = item as? Data,
-              let value = String(data: bytes, encoding: .utf8) else { throw UpdateFailure.keychain }
-        return value
-    }
-
-    static func save(_ token: String?) throws {
-        if let token {
-            let values = [kSecValueData as String: Data(token.utf8)]
-            var result = SecItemUpdate(query as CFDictionary, values as CFDictionary)
-            if result == errSecItemNotFound {
-                var item = query
-                item[kSecValueData as String] = Data(token.utf8)
-                item[kSecAttrAccessible as String] = kSecAttrAccessibleWhenUnlockedThisDeviceOnly
-                result = SecItemAdd(item as CFDictionary, nil)
-            }
-            guard result == errSecSuccess else { throw UpdateFailure.keychain }
-        } else {
-            let status = SecItemDelete(query as CFDictionary)
-            guard status == errSecSuccess || status == errSecItemNotFound else { throw UpdateFailure.keychain }
-        }
     }
 }
 
@@ -210,21 +198,6 @@ final class GitHubUpdates {
     var offer: ReleaseUpdate?
     var alertMessage: String?
     private var lastAttempt: Date?
-
-    func setCredential(_ value: String?) {
-        guard !busy else { return }
-        let trimmed = value?.trimmingCharacters(in: .whitespacesAndNewlines)
-        if let trimmed, !trimmed.hasPrefix("github_pat_") || trimmed.contains(where: \.isWhitespace) {
-            message = "Use a fine-grained GitHub token for this repository."
-            return
-        }
-        do {
-            try UpdateCredential.save(trimmed)
-            lastAttempt = nil
-            offer = nil
-            message = trimmed == nil ? "Removed the saved token." : "Token saved in Keychain."
-        } catch { message = error.localizedDescription }
-    }
 
     func scheduledChecks(_ model: ChatViewModel) async {
         guard !model.isDemo else { return }
@@ -246,9 +219,7 @@ final class GitHubUpdates {
         message = "Checking GitHub Releases…"
         lastAttempt = .now
         do {
-            let token = try await Task.detached(priority: .utility) { try UpdateCredential.read() }.value
-            try Task.checkCancellation()
-            let bytes = try await ReleaseClient().fetch(token: token)
+            let bytes = try await ReleaseClient().fetch()
             let release = try JSONDecoder().decode(GitHubRelease.self, from: bytes)
             let update = try release.candidate(current: GitHubUpdates.version)
             guard !model.access.locked, !Task.isCancelled else { message = ""; lastAttempt = nil; return }
@@ -270,9 +241,8 @@ final class GitHubUpdates {
         do {
             let staged = try await Task.detached(priority: .utility) {
                 let client = ReleaseClient()
-                let token = try UpdateCredential.read()
-                let signature = try await client.fetch(update.signature, token: token)
-                let bytes = try await client.fetch(update.archive, token: token)
+                let signature = try await client.fetch(update.signature)
+                let bytes = try await client.fetch(update.archive)
                 return try update.stage(bytes, signature: signature, beside: app)
             }.value
             guard !model.access.locked, !model.isSending, !model.isConnecting, !Task.isCancelled else {
@@ -325,7 +295,6 @@ final class GitHubUpdates {
 struct UpdateSettings: View {
     let model: ChatViewModel
     @AppStorage(GitHubUpdates.preference) private var automatic = true
-    @State private var credential = ""
     private let updates = GitHubUpdates.shared
     var body: some View {
         Form {
@@ -333,23 +302,16 @@ struct UpdateSettings: View {
                 Toggle("Check automatically for new releases", isOn: $automatic)
                 Text("Checks GitHub on launch and daily while running. You choose when to install a verified update and restart.")
                     .font(.caption).foregroundStyle(.secondary)
-                Button("Check for Updates…") { Task { await updates.check(model) } }
+                Button("Check for Updates…") { Task { await updates.check(model, manual: false) } }
                 if !updates.message.isEmpty { Text(updates.message).font(.callout).textSelection(.enabled) }
             }
-            Section("Private GitHub releases") {
-                Text("Select only fuckmaz/dotChat and grant read access to Contents. Leave the token empty for a public repository.")
+            Section("GitHub Releases") {
+                Link("View releases and release notes", destination: URL(string: "https://github.com/fuckmaz/dotChat/releases")!)
+                Text("Updates are public. dotChat verifies the signature of every download before installation.")
                     .font(.caption).foregroundStyle(.secondary)
-                Link("Create a fine-grained token", destination: URL(string: "https://github.com/settings/personal-access-tokens/new?name=dotChat%20Updates&target_name=fuckmaz&expires_in=90&contents=read")!)
-                SecureField("GitHub token", text: $credential).textFieldStyle(.roundedBorder)
-                HStack {
-                    Button("Save in Keychain") { updates.setCredential(credential); credential = "" }
-                        .disabled(credential.isEmpty)
-                    Button("Forget Token") { updates.setCredential(nil); credential = "" }
-                }
             }
         }.formStyle(.grouped)
         .disabled(model.isDemo || model.access.locked || updates.busy)
-        .onDisappear { credential = "" }
     }
 }
 

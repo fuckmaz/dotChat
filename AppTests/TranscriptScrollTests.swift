@@ -120,6 +120,12 @@ import Testing
     @Test func narrowingShortChatFollowsAfterTextRewraps() async throws {
         let model = ChatViewModel(service: MockDotService(), isDemo: true)
         await model.start()
+        // Keep this resize fixture independent of the demo conversation.
+        model.snapshot?.messages = (0..<6).map { index in
+            Message(id: "wrap-\(index)", senderID: index.isMultiple(of: 2) ? "demo-dot" : "demo-user",
+                    role: index.isMultiple(of: 2) ? .assistant : .user,
+                    text: "This short exchange fits in the wide window. When the window narrows, each message needs a few more lines.")
+        }
         let host = NSHostingController(rootView: ConversationWindow(model: model))
         let window = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 700, height: 840),
                               styleMask: [.titled, .resizable, .fullSizeContentView], backing: .buffered, defer: false)

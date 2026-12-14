@@ -301,11 +301,11 @@ import SwiftUI
 }
 
 @Test @MainActor func renderNativeChatLightAppearance() async throws {
-    try await renderChatSnapshot(dark: false)
+    try await renderChatSnapshot(dark: false, width: 590, height: 810)
 }
 
 @Test @MainActor func renderNativeChatDarkAppearance() async throws {
-    try await renderChatSnapshot(dark: true)
+    try await renderChatSnapshot(dark: true, width: 590, height: 810)
 }
 
 @Test @MainActor func renderMessageReactionsDarkAppearance() async throws {

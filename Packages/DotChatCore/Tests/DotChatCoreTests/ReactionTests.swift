@@ -2,10 +2,11 @@ import Foundation
 import Testing
 @testable import DotChatCore
 
-@Test func demoShowsOneReactionFromOrbitOnAnOutgoingMessage() async throws {
+@Test func demoShowsOneReactionFromMerlinOnAnOutgoingMessage() async throws {
     let service = MockDotService()
     let session = try await service.connect()
     let history = try await service.history(before: nil)
+    #expect(session.dot.displayName == "Merlin")
     let reacted = history.messages.filter { !$0.reactions.isEmpty }
     #expect(reacted.count == 1)
     let message = try #require(reacted.first)

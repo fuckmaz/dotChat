@@ -136,7 +136,7 @@ struct ConversationLibrary: View {
                             if loaded.contains(message.id) {
                                 Button("Show in Chat") { model.jumpToMessage(message.id) }
                             } else {
-                                Text("Outside downloaded history").font(.caption).foregroundStyle(.secondary)
+                                Text("Outside current history").font(.caption).foregroundStyle(.secondary)
                             }
                             if tab == .saved {
                                 Button("Remove Bookmark", systemImage: "bookmark.slash") { model.toggleSaved(message) }

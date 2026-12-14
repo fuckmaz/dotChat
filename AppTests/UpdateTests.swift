@@ -84,3 +84,67 @@ extension UpdateTests {
         print("Verified staged fixture and rejected signed version mismatch")
     }
 }
+
+extension UpdateTests {
+    @Test func releaseRequestsAreAnonymous() throws {
+        let metadata = ReleaseClient.request(for: nil)
+        #expect(metadata.url?.absoluteString == "https://api.github.com/repos/fuckmaz/dotChat/releases/latest")
+        let asset = ReleaseClient.request(for: .init(id: 42, name: "test.zip", size: 15))
+        #expect(asset.url?.absoluteString == "https://api.github.com/repos/fuckmaz/dotChat/releases/assets/42")
+        #expect(asset.value(forHTTPHeaderField: "Accept") == "application/octet-stream")
+        for request in [metadata, asset] {
+            #expect(request.value(forHTTPHeaderField: "Authorization") == nil)
+            #expect(request.value(forHTTPHeaderField: "Cookie") == nil)
+            #expect(!request.httpShouldHandleCookies)
+        }
+    }
+
+    // Only the explicit release smoke test contacts GitHub. All normal tests stay offline.
+    @Test(.enabled(if: ProcessInfo.processInfo.environment["DOTCHAT_PUBLIC_RELEASE"] != nil))
+    func verifiesPublishedArchiveWithoutCredentials() async throws {
+        let version = try #require(ProcessInfo.processInfo.environment["DOTCHAT_PUBLIC_RELEASE"])
+        let client = ReleaseClient()
+        let metadata = try await client.fetch()
+        let release = try JSONDecoder().decode(GitHubRelease.self, from: metadata)
+        let candidate = try #require(try release.candidate(current: "0.0.0"))
+        try #require(candidate.version == version)
+        #expect(try release.candidate(current: version) == nil)
+        let signature = try await client.fetch(candidate.signature)
+        let archive = try await client.fetch(candidate.archive)
+        let root = URL.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        try FileManager.default.createDirectory(at: root, withIntermediateDirectories: false)
+        defer { try? FileManager.default.removeItem(at: root) }
+        let staged = try candidate.stage(archive, signature: signature, beside: root.appendingPathComponent("dotChat.app"))
+        try ReleaseUpdate.validateDestination(staged, running: version)
+        print("Verified public release \(version) without authentication")
+    }
+}
+
+extension UpdateTests {
+    @Test func retriesOnlyTransientNetworkFailuresOnce() async throws {
+        var attempts = 0
+        let recovered = try await ReleaseClient.retryTransfer(delay: .zero) {
+            attempts += 1
+            if attempts == 1 { throw URLError(.timedOut) }
+            return Data([42])
+        }
+        #expect(attempts == 2 && recovered == Data([42]))
+        for (error, expected) in [(URLError(.networkConnectionLost) as any Error, 2),
+                                  (URLError(.secureConnectionFailed), 2),
+                                  (URLError(.serverCertificateUntrusted), 1),
+                                  (URLError(.serverCertificateHasBadDate), 1),
+                                  (UpdateFailure.unavailable, 1), (UpdateFailure.rateLimit, 1),
+                                  (UpdateFailure.signature, 1), (CancellationError(), 1)] {
+            attempts = 0
+            do {
+                _ = try await ReleaseClient.retryTransfer(delay: .zero) {
+                    attempts += 1
+                    throw error
+                }
+                Issue.record("The transfer should have failed")
+            } catch {
+                #expect(attempts == expected)
+            }
+        }
+    }
+}

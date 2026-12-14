@@ -140,6 +140,7 @@ private struct CodeBlockView: View {
                 content.frame(maxWidth: .infinity, alignment: .leading).fixedSize(horizontal: false, vertical: true)
             } else {
                 ScrollView(.horizontal) { content.fixedSize() }
+                    .background(ReplySwipeSurface())
             }
         }
         .alert("Couldn’t save code", isPresented: Binding(get: { saveError != nil }, set: { if !$0 { saveError = nil } })) {
@@ -176,6 +177,7 @@ private struct MarkdownTableView: View {
             .clipShape(RoundedRectangle(cornerRadius: 8))
             .overlay(RoundedRectangle(cornerRadius: 8).stroke(.primary.opacity(0.1)))
         }
+        .background(ReplySwipeSurface())
     }
     private func cellText(_ cell: Markdown.Table.Cell) -> SwiftUI.Text {
         // Swift Markdown's formatter traps on individual table cells. Only

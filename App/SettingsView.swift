@@ -172,6 +172,13 @@ struct SettingsView: View {
             }.formStyle(.grouped).tabItem { Label("Chat", systemImage: "bubble.left") }.tag(Tab.chat)
 
             Form {
+                Section("Message history") {
+                    Picker("Load messages", selection: $model.historyRange) {
+                        ForEach(MessageHistoryRange.allCases, id: \.self) { Text($0.title).tag($0) }
+                    }
+                    Text("Limits chat and search on this Mac. Older messages, bookmarks and drafts are kept.")
+                        .font(.caption).foregroundStyle(.secondary)
+                }
                 Section("Local storage") {
                     LabeledContent("Downloaded messages", value: "\(model.snapshot?.messages.count ?? 0)")
                     LabeledContent("Pending messages", value: "\(model.snapshot?.pendingSends.count ?? 0)")

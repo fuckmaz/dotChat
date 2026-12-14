@@ -70,6 +70,13 @@ struct ChatView: View {
         .background(ChatPalette.background(colorScheme))
         .frame(minWidth: 400, minHeight: 480)
         .toolbar { toolbar }
+        .task(id: model.historyRange) {
+            guard model.historyRange != .forever else { return }
+            while !Task.isCancelled {
+                model.updateHistoryCutoff()
+                do { try await Task.sleep(for: .seconds(60)) } catch { return }
+            }
+        }
         .quickLookPreview($model.previewURL)
         .sheet(isPresented: $model.showingPrompts) { PromptManager(library: model.prompts) }
         .sheet(item: $model.libraryTab) { ConversationLibrary(tab: $0, model: model) }
@@ -207,7 +214,7 @@ struct ChatView: View {
                 if let task = model.earlierSearchTask {
                     ProgressView().controlSize(.mini)
                     Button("Stop") { task.cancel() }
-                } else if model.snapshot?.olderCursor != nil {
+                } else if model.hasEarlierHistory {
                     Button("Search Earlier") { model.searchEarlierHistory() }
                         .disabled(!model.hasSearchCriteria || model.isLoadingOlder || model.status != .connected)
                 }
@@ -242,7 +249,7 @@ struct ChatView: View {
             let query = model.showingSearch ? model.searchText.trimmingCharacters(in: .whitespacesAndNewlines) : ""
             ScrollView {
                 LazyVStack(alignment: .leading, spacing: 13) {
-                    if model.snapshot?.olderCursor != nil {
+                    if model.hasEarlierHistory {
                         Button {
                             Task { await loadOlder() }
                         } label: {
@@ -254,7 +261,15 @@ struct ChatView: View {
                         .buttonStyle(.plain).disabled(!model.canPageHistory)
                         .padding(.vertical, 10)
                     }
-                    if messages.isEmpty {
+                    if model.reachedHistoryLimit {
+                        Text("Showing messages from the \(model.historyRange.title.lowercased()). Change in Settings → Storage.")
+                            .font(.caption).foregroundStyle(.secondary).multilineTextAlignment(.center)
+                            .frame(maxWidth: .infinity).padding(.vertical, 10)
+                    }
+                    if messages.isEmpty && model.reachedHistoryLimit {
+                        ContentUnavailableView("No messages in this range", systemImage: "calendar")
+                            .padding(.vertical, 70)
+                    } else if messages.isEmpty {
                         let searching = model.showingSearch && model.hasSearchCriteria
                         ContentUnavailableView(searching ? "No matching messages" : "Say hello",
                             systemImage: searching ? "magnifyingglass" : "bubble.left.and.bubble.right",
@@ -609,6 +624,9 @@ struct MessageRow: View {
                             .accessibilityLabel("Saved message")
                     }
                 }
+                .modifier(SwipeToReply(messageID: message.id, enabled: message.delivery == .sent) {
+                    model.startReply(message)
+                })
                 .frame(maxWidth: 610, alignment: isUser ? .trailing : .leading)
                 .contextMenu {
                     if message.delivery == .sent {

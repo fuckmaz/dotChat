@@ -1,6 +1,6 @@
 # Test the installed development build
 
-Installed app: `/Applications/dotChat.app`, version **0.1.26 (27)**.
+Installed app: `/Applications/dotChat.app`, version **0.1.27 (28)**.
 Quit and reopen it from Finder's Programs/Programme folder to load this update.
 The default window width is 700 points; an existing saved frame remains in use.
 The near-black cloud-and-eyes icon remains the default in both light and dark appearance.
@@ -14,6 +14,20 @@ The offscreen bitmap renderer does not capture all Liquid Glass compositor
 layers. Opaque preview captures and editor bounds checks establish layout and
 draft preservation, not live glass appearance or interactive accessibility.
 
+## 0.1.27 public preview
+
+- [x] All 51 core and 115 native tests passed on the signing Mac. The release check verified the signed 0.1.27 archive, rejected a version mismatch and fetched and staged public 0.1.26 without credentials.
+- [x] Verified the installed bundle, signature, checksum and near-black icon. The installed demo ran separately for six seconds with a clean log. Reviewed Merlin’s light and dark screenshots at 590 × 810 points and checked the Storage and Updates controls.
+- [x] Tested rightward swipes for both natural scrolling preferences, including reversal, momentum, short gestures, cancellation and vertical scrolling. Injected gesture phases over rendered incoming and outgoing bubbles and a Markdown table. Only the bubbles started a reply. The draft stayed intact and nothing was sent.
+- [x] Verified the history preference survives restart, calendar month boundaries, search and paging limits, pending messages, bookmarks, draft replies and resuming a limited sync after reloading the cache.
+- [ ] Try a physical two-finger swipe in both directions on the trackpad. Check scrolling on long code and tables, Reduce Motion, thread replies and focus in the composer.
+- [ ] Check the selected range with a live account after sleep and wake, then switch to Forever and scroll back past the earlier limit.
+
+To test anonymous release discovery, download and signature verification, set
+`TEST_RUNNER_DOTCHAT_PUBLIC_RELEASE` to the current stable version without its
+`v` prefix when running `./scripts/check-release.sh`. The app uses public
+GitHub endpoints. Credential checks in older entries are historical.
+
 ## 0.1.26 folded replies, developer files, Mac input and updates
 
 - [x] All 51 core and 105 native tests passed on the signing Mac via `./scripts/check-release.sh`. The native suite staged the signed 0.1.26 archive and rejected a version mismatch. Save As cancels when a lock cycle interrupts the destination picker. Run the native suite with `TEST_RUNNER_DOTCHAT_SIGNED_FIXTURE` pointing to an absolute ZIP path with its adjacent `.sig` and `TEST_RUNNER_DOTCHAT_FIXTURE_VERSION` set to the expected version.
@@ -21,7 +35,7 @@ draft preservation, not live glass appearance or interactive accessibility.
 - [x] Validated staging, upload byte fidelity, the ten-file limit, invalid UTF-8 rejection, delayed provider callbacks, Return during staging, gallery data, and code export guards. Used synthetic providers and services.
 - [x] Verified the installed Services entry, lock transitions, pending text while sheets are open and screenshot redaction pixels. No changes to login registration or screen permissions.
 - [x] Verified private release API access and Keychain storage. The repository had no published releases at the time of the credential check. Tested archive signing, altered bytes, wrong versions, stale destination and a failed relaunch using a temporary bundle. Verified installed code signature, icon and SHA-256 archive checksum. The installed executable ran in a separate `--demo` process for six seconds without logging errors. The existing session remained open.
-- [ ] Check the installed app after relaunch, including private update checks from Settings. Perform a real update once a newer signed release is available. macOS may request Keychain approval after an ad hoc build changes.
+- Private update checks were retired in 0.1.27. Check an in-place update from Settings when a newer public release is available.
 - [ ] Manually check the region picker, Services in another app, a real account upload, Quick Look by extension, Finder drag, Save dialog, login registration, VoiceOver and keyboard navigation. The hosted suite still logs occasional SwiftUI geometry and AppIntents connection warnings.
 
 ## 0.1.24 message hover controls

@@ -78,13 +78,16 @@ public enum MessageReconciler {
         snapshot.pendingSends.removeAll { acknowledged.contains($0.id) }
     }
 
-    public static func visibleMessages(in snapshot: ConversationSnapshot) -> [Message] {
+    public static func visibleMessages(in snapshot: ConversationSnapshot, since cutoff: Date? = nil) -> [Message] {
+        func visible(_ message: Message) -> Bool {
+            message.deletedAt == nil && (message.delivery != .sent || message.createdAt >= (cutoff ?? .distantPast))
+        }
         // Snapshots stored by apply are already ordered and deduplicated.
-        if snapshot.pendingSends.isEmpty { return snapshot.messages.filter { $0.deletedAt == nil } }
+        if snapshot.pendingSends.isEmpty { return snapshot.messages.filter(visible) }
         let acknowledged = Set(snapshot.messages.filter { $0.role == .user && $0.delivery == .sent }.compactMap(\.requestID))
         let optimistic = snapshot.pendingSends.filter { !acknowledged.contains($0.id) }
             .map { $0.message(senderID: snapshot.session.user.id) }
-        return merge(existing: snapshot.messages, incoming: optimistic).filter { $0.deletedAt == nil }
+        return merge(existing: snapshot.messages, incoming: optimistic).filter(visible)
     }
 
     private static func newest(_ left: Message, _ right: Message) -> Message {

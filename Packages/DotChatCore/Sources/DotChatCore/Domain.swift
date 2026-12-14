@@ -239,6 +239,9 @@ public struct ConversationSnapshot: Codable, Sendable {
     // Optional for snapshots written before 0.1.16. Live events are not
     // proof that all earlier pages have been fetched.
     public var syncedThroughID: String?
+    // If a limited refresh stopped before reaching the previous checkpoint,
+    // the older cached rows are separated by a gap. Resume via olderCursor.
+    public var contiguousHistoryStart: Date?
     public var bookmarks: [String: Message]?
     public init(session: DotSession, messages: [Message] = [], olderCursor: String? = nil,
                 draft: String = "", draftAttachments: [PendingAttachment] = [], pendingSends: [PendingSend] = []) {

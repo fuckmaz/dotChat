@@ -28,6 +28,40 @@ final class ChatViewModel {
     @ObservationIgnored private var visibleCache: [Message]?
     @ObservationIgnored private var resultCache: [String]?
     @ObservationIgnored private var historyEpoch = UUID()
+    var historyRange: MessageHistoryRange {
+        didSet {
+            guard oldValue != historyRange else { return }
+            if !isDemo { defaults.set(historyRange.rawValue, forKey: MessageHistoryRange.preferenceKey) }
+            earlierSearchTask?.cancel()
+            updateHistoryCutoff()
+        }
+    }
+    private(set) var historyCutoff: Date?
+
+    func updateHistoryCutoff(now: Date = .now) {
+        let next = historyRange.cutoff(relativeTo: now)
+        guard next != historyCutoff else { return }
+        let previous = historyCutoff
+        historyCutoff = next
+        // Let the range roll forward without resetting an active search every minute.
+        if let previous, let next, next > previous,
+           !(snapshot?.messages.contains { $0.createdAt >= previous && $0.createdAt < next } ?? false) { return }
+        visibleCache = nil
+        replyCache = nil
+        resetSearchSelection()
+        if let parent = presentedThread, !messages.contains(where: { $0.id == parent.id }) { presentedThread = nil }
+        if let unread = firstUnreadID, !messages.contains(where: { $0.id == unread }) { markRead() }
+    }
+
+    private var oldestLoadedDate: Date? {
+        snapshot?.contiguousHistoryStart ?? snapshot?.messages.first?.createdAt
+    }
+    var reachedHistoryLimit: Bool {
+        guard let historyCutoff, let oldestLoadedDate else { return false }
+        return oldestLoadedDate < historyCutoff
+    }
+    var hasEarlierHistory: Bool { snapshot?.olderCursor != nil && !reachedHistoryLimit }
+
     var status: ConnectionStatus = .disconnected
     var draft = ""
     var draftAttachments: [PendingAttachment] = []
@@ -106,6 +140,10 @@ final class ChatViewModel {
 
     init(service: (any DotService)? = nil, isDemo: Bool = false, cache: ConversationCache? = nil,
          defaults: UserDefaults = .standard, access: ConversationLock? = nil) {
+        let storedRange = defaults.string(forKey: MessageHistoryRange.preferenceKey)
+        let range = isDemo ? .forever : storedRange.flatMap(MessageHistoryRange.init(rawValue:)) ?? .forever
+        self.historyRange = range
+        self.historyCutoff = range.cutoff(relativeTo: .now)
         self.isDemo = isDemo
         prompts = PromptLibrary(defaults: isDemo ? nil : defaults)
         self.access = access ?? ConversationLock(defaults: defaults, demo: isDemo)
@@ -125,8 +163,9 @@ final class ChatViewModel {
     }
     var messages: [Message] {
         guard let snapshot else { return [] }
+        let start = max(historyCutoff ?? .distantPast, snapshot.contiguousHistoryStart ?? .distantPast)
         if let visibleCache { return visibleCache }
-        let visible = MessageReconciler.visibleMessages(in: snapshot)
+        let visible = MessageReconciler.visibleMessages(in: snapshot, since: start)
         visibleCache = visible
         return visible
     }
@@ -136,6 +175,7 @@ final class ChatViewModel {
         guard hasSearchCriteria else { return [] }
         // Re-register the observed inputs even on a cache hit.
         _ = snapshot
+        _ = historyCutoff
         _ = searchDate
         _ = searchAttachmentsOnly
         if let resultCache { return resultCache }
@@ -162,13 +202,13 @@ final class ChatViewModel {
 
     func searchEarlierHistory() {
         guard showingSearch, hasSearchCriteria, earlierSearchTask == nil, !isLoadingOlder,
-              status == .connected, snapshot?.olderCursor != nil else { return }
+              status == .connected, hasEarlierHistory else { return }
         let token = generation
         earlierSearchTask = Task { [weak self] in
             guard let self else { return }
             var pages = 0
             while pages < 5, !Task.isCancelled, self.generation == token,
-                  self.status == .connected, let cursor = self.snapshot?.olderCursor {
+                  self.status == .connected, self.hasEarlierHistory, let cursor = self.snapshot?.olderCursor {
                 await self.loadOlder()
                 guard self.generation == token, !Task.isCancelled else { break }
                 if self.snapshot?.olderCursor == cursor { break }
@@ -177,9 +217,13 @@ final class ChatViewModel {
             guard self.generation == token else { return }
             self.earlierSearchTask = nil
             if !Task.isCancelled {
-                self.earlierSearchStatus = self.snapshot?.olderCursor == nil
-                    ? "Reached the start of the conversation"
-                    : "Searched \(pages) more history pages"
+                if self.reachedHistoryLimit {
+                    self.earlierSearchStatus = "Reached history limit"
+                } else if self.snapshot?.olderCursor == nil {
+                    self.earlierSearchStatus = "Reached the start of the conversation"
+                } else {
+                    self.earlierSearchStatus = "Searched \(pages) more history pages"
+                }
             }
         }
     }
@@ -218,7 +262,7 @@ final class ChatViewModel {
 
     var canPageHistory: Bool {
         status == .connected && !access.locked && !isConnecting && !isLoadingOlder
-            && earlierSearchTask == nil && snapshot?.olderCursor != nil
+            && earlierSearchTask == nil && hasEarlierHistory
     }
 
     func toggleSaved(_ message: Message) {
@@ -296,7 +340,7 @@ final class ChatViewModel {
 
     func jumpToOriginal(_ target: ReplyReference) {
         guard messages.contains(where: { $0.id == target.parentID }) else {
-            notice = "The original message is outside downloaded history or was deleted."
+            notice = "The original message is outside the current history or was deleted."
             return
         }
         jumpToMessage(target.parentID)
@@ -311,7 +355,8 @@ final class ChatViewModel {
     }
 
     private func recordIncoming(_ message: Message, notify: Bool) {
-        guard message.role == .assistant, message.deletedAt == nil else { return }
+        guard message.role == .assistant, message.deletedAt == nil,
+              message.createdAt >= (historyCutoff ?? .distantPast) else { return }
         if !readingChat {
             if firstUnreadID == nil { firstUnreadID = message.id }
             hasNewMessages = true
@@ -328,8 +373,8 @@ final class ChatViewModel {
         )
     }
 
-    /// Advance the checkpoint only after all missing pages are available.
-    /// A websocket event can be newer than the last contiguous history page.
+    /// Catch up through the previous checkpoint or save a resumable cursor at
+    /// the history limit. A websocket event alone cannot establish continuity.
     private func syncHistory(markUnread: Bool) async throws {
         guard let key = session?.conversationKey else { return }
         let token = generation, epoch = historyEpoch
@@ -338,6 +383,7 @@ final class ChatViewModel {
         var cursor: String?
         var visited = Set<String>()
         var incoming: [Message] = []
+        var gapStart: Date?
         repeat {
             try Task.checkCancellation()
             let page = try await service.history(before: cursor)
@@ -348,6 +394,10 @@ final class ChatViewModel {
             guard let anchor, let next = cursor,
                   !page.messages.contains(where: { $0.id == anchor.id || $0.createdAt < anchor.createdAt })
             else { break }
+            if let historyCutoff, let oldest = page.messages.map(\.createdAt).min(), oldest < historyCutoff {
+                gapStart = oldest
+                break
+            }
             guard visited.insert(next).inserted else { throw DotChatError.unexpectedResponse }
         } while true
 
@@ -363,7 +413,10 @@ final class ChatViewModel {
             return
         }
         let known = Set(current.messages.map(\.id))
-        if anchor == nil { current.olderCursor = cursor }
+        if anchor == nil || gapStart != nil {
+            current.olderCursor = cursor
+            current.contiguousHistoryStart = gapStart
+        }
         current.syncedThroughID = newestID ?? checkpoint
         apply(incoming, to: &current)
         snapshot = current
@@ -372,7 +425,10 @@ final class ChatViewModel {
         lastSynced = .now
         if markUnread, let anchor, !readingChat {
             let recent = current.messages.reversed().prefix(while: { $0.createdAt >= anchor.createdAt }).reversed()
-            if let earliest = recent.first(where: { $0.role == .assistant && $0.deletedAt == nil && !known.contains($0.id) }) {
+            if let earliest = recent.first(where: {
+                $0.createdAt >= (historyCutoff ?? .distantPast) && $0.role == .assistant
+                    && $0.deletedAt == nil && !known.contains($0.id)
+            }) {
                 if let firstUnreadID, let first = current.messages.first(where: { $0.id == firstUnreadID }),
                    earliest.createdAt < first.createdAt { self.firstUnreadID = earliest.id }
                 recordIncoming(earliest, notify: false)
@@ -726,19 +782,23 @@ final class ChatViewModel {
 
     @discardableResult
     func loadOlder() async -> Bool {
-        guard let cursor = snapshot?.olderCursor, !isLoadingOlder, let key = snapshot?.session.conversationKey else { return false }
+        guard !access.locked, hasEarlierHistory, let cursor = snapshot?.olderCursor,
+              !isLoadingOlder, let key = snapshot?.session.conversationKey else { return false }
         let token = generation, epoch = historyEpoch
         isLoadingOlder = true
         defer { if isCurrent(token, key: key) { isLoadingOlder = false } }
         do {
             let page = try await service.history(before: cursor)
             guard isCurrent(token, key: key), historyEpoch == epoch, !Task.isCancelled else { return false }
-            if var current = snapshot {
-                apply(page.messages, to: &current)
-                current.olderCursor = page.olderCursor == cursor ? nil : page.olderCursor
-                snapshot = current
-                migrateBookmarks()
+            guard hasEarlierHistory, var current = snapshot, current.olderCursor == cursor else { return false }
+            apply(page.messages, to: &current)
+            current.olderCursor = page.olderCursor == cursor ? nil : page.olderCursor
+            if let start = current.contiguousHistoryStart {
+                let oldest = page.messages.map(\.createdAt).min() ?? start
+                current.contiguousHistoryStart = current.olderCursor == nil ? nil : min(start, oldest)
             }
+            snapshot = current
+            migrateBookmarks()
             scheduleSave()
             return true
         } catch {
@@ -1075,6 +1135,7 @@ final class ChatViewModel {
         current.syncedThroughID = nil
         current.messages = []
         current.olderCursor = nil
+        current.contiguousHistoryStart = nil
         isNearBottom = true
         firstUnreadID = nil
         hasNewMessages = false
@@ -1192,6 +1253,7 @@ final class ChatViewModel {
         guard let current = snapshot, let index = current.messages.firstIndex(where: { $0.id == id }) else { return }
         let epoch = historyEpoch
         let target = current.messages[index]
+        guard target.createdAt >= (historyCutoff ?? .distantPast) || isSaved(id) else { return }
         let token = generation, key = current.session.conversationKey
         var cursor = current.messages.dropFirst(index + 1).first(where: { $0.delivery == .sent && $0.deletedAt == nil })?.id
         var visited: Set<String> = []

@@ -4,8 +4,8 @@ Original dotChat source and artwork are licensed under MIT.
 
 ## Default Dot avatar
 
-The app icon embeds OpenAI's default white cloud-and-eyes Dot avatar, at the
-user's request for this private development build. The unmodified source is
+The app icon embeds OpenAI's default white cloud-and-eyes Dot avatar on a
+near-black background. The unmodified source is
 `App/Resources/dotChatMonochrome.icon/Assets/DefaultDot.png`, extracted from the installed
 ChatGPT app version 26.1204.51411 resource `snow-blossie.8e3ecdb39a.png`.
 This OpenAI artwork is not covered by dotChat's MIT license. The bundled

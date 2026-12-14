@@ -6,6 +6,12 @@ import Testing
 
 private actor HistoryFixture: DotService {
     private var count = 20
+    private let origin: Date
+    private let spacing: TimeInterval
+    init(origin: Date = Date(timeIntervalSince1970: 0), spacing: TimeInterval = 1) {
+        self.origin = origin
+        self.spacing = spacing
+    }
     private var failCursor: String?
     private var offline = false
     private(set) var submissions = 0
@@ -20,7 +26,7 @@ private actor HistoryFixture: DotService {
     func refreshProfile() async throws -> DotSession { MockDotService.session }
     private func reply(_ index: Int) -> Message {
         Message(id: String(index), senderID: "demo-dot", role: .assistant, text: "Reply \(index)",
-                createdAt: Date(timeIntervalSince1970: Double(index)))
+                createdAt: origin.addingTimeInterval(Double(index) * spacing))
     }
     func history(before: String?) async throws -> MessagePage {
         if offline || (before != nil && before == failCursor) { throw DotChatError.transport("offline") }
@@ -125,6 +131,9 @@ private actor HistoryFixture: DotService {
 @Test @MainActor func firstFindRequestTakesEditorFocusAndCannotPublish() async throws {
     let model = ChatViewModel(isDemo: true)
     await model.start()
+    model.snapshot?.messages = ["Focus mode", "An unrelated note", "Keep focus here"].enumerated().map { index, text in
+        Message(id: "find-\(index)", senderID: "demo-dot", role: .assistant, text: text)
+    }
     model.draft = "Keep this draft"
     let host = NSHostingController(rootView: ChatView(model: model))
     let window = NSWindow(contentViewController: host)
@@ -204,4 +213,86 @@ private actor HistoryFixture: DotService {
     }
     #expect(!model.canPageHistory)
     await model.disconnect()
+}
+
+@MainActor struct HistoryRangeTests {
+    @Test func rangePersistsAndUsesCalendarMonths() throws {
+        let suite = UUID().uuidString
+        let defaults = try #require(UserDefaults(suiteName: suite))
+        defer { defaults.removePersistentDomain(forName: suite) }
+        let cache = try ConversationCache.make(inMemory: true)
+        let model = ChatViewModel(service: HistoryFixture(), cache: cache, defaults: defaults)
+        #expect(model.historyRange == .forever)
+        model.historyRange = .month
+        let restored = ChatViewModel(service: HistoryFixture(), cache: cache, defaults: defaults)
+        #expect(restored.historyRange == .month)
+        let calendar = Calendar(identifier: .gregorian)
+        let end = try #require(calendar.date(from: DateComponents(year: 2024, month: 3, day: 31)))
+        let leap = calendar.date(from: DateComponents(year: 2024, month: 2, day: 29))
+        #expect(restored.historyRange.cutoff(relativeTo: end, calendar: calendar) == leap)
+        #expect(ChatViewModel(isDemo: true, defaults: defaults).historyRange == .forever)
+    }
+
+    @Test func rangeKeepsPendingBookmarksAndDrafts() async throws {
+        let model = ChatViewModel(service: HistoryFixture(), isDemo: true)
+        await model.connect()
+        let old = try #require(model.messages.first)
+        model.toggleSaved(old)
+        model.startReply(old)
+        model.draft = "keep this"
+        model.snapshot?.pendingSends = [PendingSend(text: "unsent", createdAt: old.createdAt, delivery: .failed)]
+        model.showingSearch = true
+        model.searchText = "Reply"
+        #expect(model.searchResultIDs.count == 20)
+        model.historyRange = .day
+        #expect(model.messages.map(\.text) == ["unsent"])
+        #expect(model.searchResultIDs.isEmpty)
+        #expect(model.draft == "keep this")
+        #expect(model.replyTarget?.parentID == old.id)
+        #expect(model.savedMessages == [old])
+        model.historyRange = .forever
+        #expect(model.messages.count == 21)
+        #expect(model.searchResultIDs.count == 20)
+    }
+
+    @Test func searchAndPagingStopAtBoundaryAndResume() async throws {
+        let service = HistoryFixture(origin: Date.now.addingTimeInterval(-100 * 3600), spacing: 3600)
+        await service.change(total: 100)
+        let model = ChatViewModel(service: service, isDemo: true)
+        model.historyRange = .day
+        await model.connect()
+        model.showingSearch = true
+        model.searchText = "Reply"
+        model.searchEarlierHistory()
+        await model.earlierSearchTask?.value
+        #expect(model.messages.count == 24)
+        #expect(model.snapshot?.olderCursor == "61")
+        #expect(model.reachedHistoryLimit)
+        #expect(!model.canPageHistory)
+        #expect(await model.loadOlder() == false)
+        model.updateHistoryCutoff(now: .now.addingTimeInterval(3600))
+        #expect(model.searchResultIDs.count == 23)
+        model.historyRange = .week
+        #expect(model.messages.count == 40)
+        #expect(await model.loadOlder())
+        #expect(model.messages.count == 60)
+    }
+
+    @Test func limitedCatchupResumesAcrossRestartWithoutShowingAGap() async throws {
+        let service = HistoryFixture(origin: Date.now.addingTimeInterval(-100 * 3600), spacing: 3600)
+        let model = ChatViewModel(service: service, isDemo: true)
+        await model.connect()
+        model.historyRange = .day
+        await service.change(total: 100, failAt: "61")
+        await model.refresh()
+        #expect(model.messages.count == 24)
+        let data = try JSONEncoder().encode(model.snapshot)
+        let restored = ChatViewModel(service: service, isDemo: true)
+        restored.snapshot = try JSONDecoder().decode(ConversationSnapshot.self, from: data)
+        #expect(restored.messages.first?.id == "61")
+        await service.change(total: 100)
+        for _ in 0..<3 { try #require(await restored.loadOlder()) }
+        #expect(!restored.hasEarlierHistory)
+        #expect(restored.messages.map(\.id) == (1...100).map(String.init))
+    }
 }

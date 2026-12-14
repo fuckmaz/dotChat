@@ -5,7 +5,7 @@ public actor MockDotService: DotService {
     public static let session = DotSession(
         account: AccountIdentity(accountID: "demo-workspace", userID: "demo-user"),
         user: UserProfile(id: "demo-user", name: "Alex"),
-        dot: DotProfile(id: "demo-dot", displayName: "Orbit", roomID: "demo-room")
+        dot: DotProfile(id: "demo-dot", displayName: "Merlin", roomID: "demo-room")
     )
     private let uploads = NSCache<NSString, NSData>()
     private var connected = false
@@ -16,16 +16,20 @@ public actor MockDotService: DotService {
         let date = Date.now.addingTimeInterval(-240)
         messages = [
             Message(id: "demo-1", senderID: "demo-user", role: .user,
-                    text: "Help me make space for focused work this week.", createdAt: date),
+                    text: "Tell me the easiest joke you know.", createdAt: date),
             Message(id: "demo-2", senderID: "demo-dot", role: .assistant,
-                    text: "A little structure can make a big difference.\n\n1. Choose one priority for each morning.\n2. Protect two quiet hours for it.\n3. Keep the afternoon open for smaller tasks.\n\nWhat would you like to move forward first?",
-                    createdAt: date.addingTimeInterval(10)),
+                    text: "Why did the scarecrow win an award?\n\nBecause he was **outstanding in his field.**",
+                    createdAt: date.addingTimeInterval(6)),
             Message(id: "demo-3", senderID: "demo-user", role: .user,
-                    text: "The new app. Let’s keep it simple and thoughtful.", createdAt: date.addingTimeInterval(90),
-                    reactions: [Self.session.dot.id: "❤️"]),
+                    text: "I don’t get it. What did he do?", createdAt: date.addingTimeInterval(40)),
             Message(id: "demo-4", senderID: "demo-dot", role: .assistant,
-                    text: "That sounds like a good place to start. I’ll help you turn the next small step into something useful.\n\n**A clear conversation. A little more focus.**",
-                    createdAt: date.addingTimeInterval(100))
+                    text: "“Outstanding” means he was really good at his job.\n\nBut he was also literally *out standing in his field.*",
+                    createdAt: date.addingTimeInterval(51)),
+            Message(id: "demo-5", senderID: "demo-user", role: .user,
+                    text: "Isn’t that what all scarecrows do?", createdAt: date.addingTimeInterval(105),
+                    reactions: [Self.session.dot.id: "❤️"]),
+            Message(id: "demo-6", senderID: "demo-dot", role: .assistant,
+                    text: "Alex, please just let him have this.", createdAt: date.addingTimeInterval(111))
         ]
     }
     public func currentAccountIdentity() async throws -> AccountIdentity? { Self.session.account }
