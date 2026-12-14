@@ -1,6 +1,6 @@
 # Test the installed development build
 
-Installed app: `/Applications/dotChat.app`, version **0.1.25 (26)**.
+Installed app: `/Applications/dotChat.app`, version **0.1.26 (27)**.
 Quit and reopen it from Finder's Programs/Programme folder to load this update.
 The default window width is 700 points; an existing saved frame remains in use.
 The near-black cloud-and-eyes icon remains the default in both light and dark appearance.
@@ -14,13 +14,13 @@ The offscreen bitmap renderer does not capture all Liquid Glass compositor
 layers. Opaque preview captures and editor bounds checks establish layout and
 draft preservation, not live glass appearance or interactive accessibility.
 
-## 0.1.25 folded replies, developer files, Mac input and updates
+## 0.1.26 folded replies, developer files, Mac input and updates
 
-- [x] All 51 core and 104 native tests passed with a signed previous-release fixture. The four updater tests passed again against the signed 0.1.25 archive. Run the native suite with `TEST_RUNNER_DOTCHAT_SIGNED_FIXTURE` pointing to an absolute ZIP path with its adjacent `.sig` and `TEST_RUNNER_DOTCHAT_FIXTURE_VERSION` set to the expected version.
+- [x] All 51 core and 105 native tests passed on the signing Mac via `./scripts/check-release.sh`. The native suite staged the signed 0.1.26 archive and rejected a version mismatch. Save As cancels when a lock cycle interrupts the destination picker. Run the native suite with `TEST_RUNNER_DOTCHAT_SIGNED_FIXTURE` pointing to an absolute ZIP path with its adjacent `.sig` and `TEST_RUNNER_DOTCHAT_FIXTURE_VERSION` set to the expected version.
 - [x] Checked the combined reply and code preview layouts in `artifacts/screenshots/code-reply-400.png` and `code-reply-700.png`, the thread view, and Chat and Updates settings. Regression tests cover replies after cache reload, both acknowledgement orders, retries, cancel and missing parents.
 - [x] Validated staging, upload byte fidelity, the ten-file limit, invalid UTF-8 rejection, delayed provider callbacks, Return during staging, gallery data, and code export guards. Used synthetic providers and services.
 - [x] Verified the installed Services entry, lock transitions, pending text while sheets are open and screenshot redaction pixels. No changes to login registration or screen permissions.
-- [x] Verified private release API access and Keychain storage. No release was published. Tested archive signing, altered bytes, wrong versions, stale destination and a failed relaunch using a temporary bundle. Verified installed code signature, icon and SHA-256 archive checksum. The installed executable ran in a separate `--demo` process for six seconds without logging errors. The existing session remained open.
+- [x] Verified private release API access and Keychain storage. The repository had no published releases at the time of the credential check. Tested archive signing, altered bytes, wrong versions, stale destination and a failed relaunch using a temporary bundle. Verified installed code signature, icon and SHA-256 archive checksum. The installed executable ran in a separate `--demo` process for six seconds without logging errors. The existing session remained open.
 - [ ] Check the installed app after relaunch, including private update checks from Settings. Perform a real update once a newer signed release is available. macOS may request Keychain approval after an ad hoc build changes.
 - [ ] Manually check the region picker, Services in another app, a real account upload, Quick Look by extension, Finder drag, Save dialog, login registration, VoiceOver and keyboard navigation. The hosted suite still logs occasional SwiftUI geometry and AppIntents connection warnings.
 
