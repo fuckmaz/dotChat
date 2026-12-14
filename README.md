@@ -1,161 +1,294 @@
 <p align="center">
   <picture>
     <source media="(prefers-color-scheme: dark)" srcset="assets/icons/dotChat-dark.png">
-    <img src="assets/icons/dotChat-default.png" width="112" height="112" alt="dotChat app icon">
+    <img src="assets/icons/dotChat-default.png" width="160" height="160" alt="dotChat app icon: the default white cloud-and-eyes Dot avatar">
   </picture>
 </p>
 
-# dotChat
+<h1 align="center">dotChat</h1>
 
-A focused native macOS app for your existing ChatGPT Dot.
+<p align="center">
+  <strong>Your Dot. A dedicated Mac app.</strong>
+  <br>
+  A focused native home for your existing ChatGPT Dot, built with SwiftUI and AppKit.
+</p>
 
-dotChat puts the conversation first: your Dot's saved name and avatar, a clear
-transcript, and a familiar Mac composer. It uses your installed Codex CLI to sign
-in to ChatGPT, so no OpenAI API key or separate backend is needed.
+<p align="center">
+  <img src="https://img.shields.io/badge/macOS-27%2B-111111" alt="Requires macOS 27 or later">
+  <img src="https://img.shields.io/badge/Apple_Silicon-arm64-007AFF" alt="Apple Silicon">
+  <img src="https://img.shields.io/badge/status-in_development-777777" alt="In development">
+</p>
 
-**macOS 27 · Apple Silicon · SwiftUI · MIT**
+<p align="center">
+  <a href="#highlights">Highlights</a> ·
+  <a href="#get-started">Get started</a> ·
+  <a href="#development">Development</a> ·
+  <a href="#privacy-and-local-data">Privacy</a> ·
+  <a href="#license-and-attribution">License</a>
+</p>
 
-## Native development build
+dotChat puts your conversation first: your Dot's saved identity, a readable
+transcript, and a familiar Mac composer. It uses your installed Codex CLI to
+authenticate with ChatGPT. No OpenAI API key or separate dotChat backend is
+required.
 
-The native chat interface and Swift service integration are implemented. The
-Swift runtime has verified account identity, both avatars, paginated history,
-incoming live events, downloads, and a single labeled publication containing
-PNG, PDF, text, Markdown, and CSV attachments. Native state and rendering tests
-pass (33 core tests and 29 native app tests). Composer checks cover keyboard routing,
-marked-text preservation, conversation isolation, and private-pasteboard handling.
-Version 0.1.1 fixes a launch crash when conversation history contains Markdown tables;
-native rendering tests now exercise formatted and nested tables.
-Version 0.1.2 adds a persistent typing/tool-progress indicator above the composer,
-a compact account menu, and an almost-black dark conversation background.
-Version 0.1.3 corrects clipping at the account icon's right edge with equal-sized
-toolbar controls and native menu padding.
-Version 0.1.4 removes the app-name text from the window header.
-Version 0.1.5 presents the Dot identity as a plain header label without a button-like pill.
-The rebuilt Release package passes integrity and signature checks; an earlier
-package also passed a process-launch check. Interactive keyboard, accessibility, and official-client checks remain
-open in the [verification tracker](docs/PROGRESS.md).
+> **Development build.** Core chat features are implemented, with automated
+> service and native rendering coverage. Interactive accessibility, input, and
+> other acceptance checks remain open in the [testing checklist](docs/TESTING.md).
+> dotChat is an independent project and is not affiliated with OpenAI.
 
-The app stays focused on the conversation:
+<p align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="assets/screenshots/dark.png">
+    <img src="assets/screenshots/light.png" width="820" alt="The native dotChat window with a synthetic conversation, profile avatars, and message composer">
+  </picture>
+</p>
 
-- One native conversation with your primary personal Dot.
-- Saved Dot and user identities, with server-rendered avatar images.
-- Selectable Markdown messages, local history search, and a multiline composer.
-- Image and file attachments, with work and approval links opening in ChatGPT.
-- Live typing, tool activity, and server-provided progress labels above the composer.
-- System, light, and dark appearance, with the default cloud-and-eyes Dot app icon.
+<p align="center">
+  <sub>Native macOS demo with Orbit’s reaction and opaque controls. View the
+  <a href="assets/screenshots/light.png">light</a> or
+  <a href="assets/screenshots/dark.png">dark</a> appearance.</sub>
+</p>
 
-Voice, animated avatars, native task approvals, menu-bar mode, and background
-services are outside this first release.
+## Highlights
 
-<picture>
-  <source media="(prefers-color-scheme: dark)" srcset="assets/screenshots/dark.png">
-  <img src="assets/screenshots/light.png" width="820" alt="Native dotChat window showing a synthetic conversation in light appearance">
-</picture>
+- **Your existing Dot** — chat with your primary personal Dot using its saved name
+  and avatar, alongside your own account identity.
+- **A native conversation view** — selectable Markdown, code blocks, tables,
+  automatic history loading near the top, and highlighted Find matches in context.
+- **Comfortable reading** — adjustable message and editor text from 13–20 points,
+  with automatic scrolling for new and growing replies. Scroll up to pause it.
+  Return to the bottom or press Shift–Command–J to follow new replies again.
+- **A familiar composer** — multiline messages, image and file attachments, and
+  draft recovery. Click a draft attachment for Quick Look. Return sends and
+  Shift–Return adds a new line. The keyboard hint disappears after five seconds.
+- **Visible activity** — typing, tool activity, and server-provided progress
+  labels above the composer while your Dot works.
+- **Message reactions** — iMessage-style emoji badges overlapping the bubble's top edge, with live updates and
+  reactions retained in your downloaded history.
+- **Liquid Glass controls** — a floating composer and search field, native glass
+  action buttons, and opaque alternatives for accessibility preferences, following
+  [Apple's design guidance](https://developer.apple.com/documentation/technologyoverviews/adopting-liquid-glass).
+- **Built for macOS** — a 700-point default window that narrows to 400 points, system/light/dark
+  appearance, native file previews, and an account menu with your profile avatar.
+- **Browser access when needed** — open ChatGPT from the account menu.
+- **Connected to ChatGPT** — work and approval links open in the official client.
 
-*The real native window rendered with synthetic demo content. The
-[light](assets/screenshots/light.png) and [dark](assets/screenshots/dark.png)
-captures include the title bar, toolbar, conversation, and composer; no private
-account content is shown.*
+The first version focuses on one conversation. Voice, animated avatars, native
+task approvals, menu-bar mode, and background services are outside its scope.
 
-## Build and run
+## Get started
 
-Requirements: macOS 27 on Apple Silicon, Xcode 27.2 or later, and XcodeGen.
+### Requirements
+
+- **macOS 27 or later** on an **Apple Silicon** Mac.
+- **Xcode 27.2 or later**, selected as the active developer directory.
+- **XcodeGen**, available through Homebrew.
+- For real conversations: the official **Codex CLI**, signed in to a ChatGPT
+  account with an available Dot.
+
+### Build from source
+
+From a local checkout of this repository:
 
 ```sh
 brew install xcodegen
-./scripts/test.sh
 ./scripts/build.sh
-open .build/xcode/Build/Products/Debug/dotChat.app
 ```
 
-The installed test build is `/Applications/dotChat.app`, version **0.1.5 (6)**.
-See the [acceptance checklist](docs/TESTING.md) for the remaining interactive checks.
+The build script generates the Xcode project and creates the Debug app at:
 
-The generated Xcode project is included. `project.yml` is its source of truth;
-the build script regenerates the project before building.
+```text
+.build/xcode/Build/Products/Debug/dotChat.app
+```
 
-For a real account, install and sign in to the official Codex CLI:
+### Connect your Dot
+
+Install and sign in to the official Codex CLI, then launch dotChat:
 
 ```sh
 brew install --cask codex
 codex login
+open .build/xcode/Build/Products/Debug/dotChat.app
 ```
 
-You need a ChatGPT account with an available Dot. dotChat checks the standard
-Homebrew locations for Codex. Set `DOTCHAT_CODEX_PATH` when launching from a shell
-if your executable is installed elsewhere.
+dotChat checks the standard Homebrew locations for Codex. If your executable is
+installed elsewhere, set `DOTCHAT_CODEX_PATH` when launching the app directly
+from a shell:
 
-For a synthetic conversation without account access:
+```sh
+DOTCHAT_CODEX_PATH=/absolute/path/to/codex \
+  .build/xcode/Build/Products/Debug/dotChat.app/Contents/MacOS/dotChat
+```
+
+Codex manages the shared ChatGPT login. Disconnecting dotChat does not sign you
+out of Codex.
+
+### Try the interface without an account
+
+Launch the synthetic demo to explore the interface without connecting to
+ChatGPT:
 
 ```sh
 open .build/xcode/Build/Products/Debug/dotChat.app --args --demo
 ```
 
-## Make a private development build
+Quit an already running instance first so the new launch uses demo mode.
+The screenshots above use demo content; no private conversation is included.
+
+## Everyday shortcuts
+
+| Shortcut | Action |
+| --- | --- |
+| Control–Option–D | Show or hide dotChat from any app while dotChat is running. |
+| Command–F | Find in downloaded message text and attachment names. |
+| Shift–Command–S | Open Saved Messages. |
+| / at the start of a draft | Browse reusable prompts. Use arrow keys and Return or Tab to insert. Escape dismisses the suggestions. |
+| Command–G / Shift–Command–G | Next / previous matching message. Return also moves to the next match. |
+| Escape | Close find and return to your previous reading position. |
+| Command–L | Focus the message editor. |
+| Shift–Command–J | Jump to the latest message. |
+| Command–R | Refresh the conversation, or reconnect when offline. |
+| Command–Plus / Command–Minus | Increase / decrease reading size. |
+| Option–Command–0 | Restore the default 14-point reading size. |
+
+Text size is also available in **Settings → Appearance**. Use **Settings → Chat**
+to choose Return or Command–Return to send and enable quiet reply notifications
+while dotChat is running. You can turn off the global shortcut here.
+
+**Settings → Chat → Privacy** enables the optional conversation lock. Leaving
+dotChat, closing the chat, or putting the display to sleep locks the window.
+Use **Conversation → Lock Conversation** to lock it immediately. Unlock with
+[macOS authentication](https://developer.apple.com/documentation/localauthentication/lapolicy/deviceownerauthentication),
+including Touch ID or your Mac password. Notification previews stay hidden
+while this option is enabled. This protects the app window. Local caches,
+saved prompts and exported files retain their existing storage protection.
+
+Type **/** in an empty draft to try **/summarize**, **/polish** or **/plan**.
+Choosing a prompt inserts editable text without sending it. Create, edit or
+delete your own in **Conversation → Reusable Prompts**. Prompts are stored
+locally for the current conversation.
+
+Find takes keyboard focus immediately. While Find is open, Return advances to the
+next match and sending is disabled. Escape or Command–L returns to the draft.
+
+Use **Search Earlier** to check five more history pages at a time, with optional
+date and attachment filters. Hover over a message to copy, quote or bookmark
+it. Right-click for the same actions. A small bookmark marks saved messages.
+Search **Saved Messages** and **Files** in the **Conversation** menu and sort
+by date or alphabetically. Drag an attachment card from chat or **Files** onto the
+desktop or into a writable Finder folder to save a copy.
+
+**Saved Messages** keeps local copies of bookmarked messages, including
+attachment references, when you clear downloaded history. Attachment files may
+need to be downloaded again. Older bookmarks from previous builds are recovered
+when their messages are available locally or downloaded again.
+
+When you return after time away, dotChat checks for missed pages of replies.
+If a delivery check fails, the original message stays unconfirmed. Use **Check
+and retry** to check its original request ID again before sending another copy.
+
+## Development
+
+Run these commands from the repository root:
+
+| Command | Purpose |
+| --- | --- |
+| `./scripts/build.sh` | Generate the Xcode project and build the Debug app. |
+| `./scripts/build.sh Release` | Build the Release configuration. |
+| `./scripts/test.sh` | Run the core Swift package tests. |
+| `./scripts/test-native.sh` | Run native app state and rendering tests. |
+| `./scripts/package.sh` | Build, ad-hoc sign, and archive a Release app. |
+| `./scripts/export-icons.sh` | Export app-icon previews using Xcode's Icon Composer. |
+
+[`project.yml`](project.yml) is the source of truth for the generated Xcode
+project. The app uses a local [`DotChatCore`](Packages/DotChatCore) Swift package
+and Swift Markdown for message rendering.
+
+Automated tests use synthetic services and require no ChatGPT login. GitHub
+Actions runs the core and native tests and builds Release; it does not send
+live messages or use account credentials.
+
+For implementation details and verification evidence, see:
+
+- [Implementation plan](docs/IMPLEMENTATION_PLAN.md)
+- [Progress and verification records](docs/PROGRESS.md)
+- [Testing and interactive acceptance checklist](docs/TESTING.md)
+
+### Package a local build
 
 ```sh
 ./scripts/package.sh
 ```
 
-This builds Release and produces `artifacts/dotChat-0.1.5-macOS-arm64.zip` and a
-SHA-256 checksum. Extract the archive and move `dotChat.app` to Applications.
-Artifacts are excluded from Git.
+The script writes a versioned archive and SHA-256 checksum under `artifacts/`:
 
-The packaged app has an ad-hoc signature for local integrity. It is not signed
-with Developer ID or notarized. The initial project is intended for private
-development and GitHub distribution, outside the App Store.
+```text
+dotChat-<version>-macOS-arm64.zip
+dotChat-<version>-macOS-arm64.zip.sha256
+```
 
-Run native state tests with `./scripts/test-native.sh`. Automated tests use
-synthetic services and do not require a ChatGPT login.
+Extract the archive and move `dotChat.app` to Applications. Generated artifacts
+are excluded from Git.
 
-GitHub Actions is configured for Xcode 27.2 on the `xcode-27` runner, running
-synthetic core and native-state tests and an unsigned Release build. CI does not
-contain ChatGPT credentials or run live messaging tests. The
-[verified CI run](https://github.com/fuckmaz/dotChat/actions/runs/49027376505)
-passed all 33 core tests, all 29 native app tests, and the Release build; its
-tested revision is recorded in the [verification tracker](docs/PROGRESS.md).
+Packages are **ad-hoc signed development builds**. They are not signed with
+Developer ID or notarized.
 
-## Authentication and compatibility
+## Connection and compatibility
 
-Codex manages the ChatGPT login. dotChat launches an authentication helper and
-keeps the resulting access credentials in memory. Disconnecting dotChat does not
-sign you out of the shared Codex installation.
+dotChat follows the internal Dot room protocol visible in the
+[OpenAI Codex source](https://github.com/openai/codex/tree/a54d700dd8b59490c037d65884ffe90d2d7b7574/codex-rs/tui/src/dot).
+This is not a public third-party Dot API. Changes to ChatGPT or Codex can require
+a compatibility update.
 
-The Dot connection follows the internal room protocol visible in OpenAI's
-[Codex source](https://github.com/openai/codex/tree/a54d700dd8b59490c037d65884ffe90d2d7b7574/codex-rs/tui/src/dot).
-It is not a public third-party Dot API; backend or CLI changes can require a
-compatibility update. The initial connection checks used Codex CLI 0.175.0.
-The app does not replace your Dot with an independently created API assistant.
+The app connects to your existing Dot; it does not create a separate API
+assistant. Access depends on your ChatGPT account and the service's availability.
 
-If connecting fails, check `codex login status`, confirm your Dot works in
-ChatGPT, and consult the connection error shown by the app. A service permission
-or compatibility failure should be resolved before retrying uncertain messages.
+If a connection fails:
+
+1. Run `codex login status` and sign in again if needed.
+2. Confirm that your Dot is available in ChatGPT.
+3. Check the connection error shown in dotChat.
+
+Resolve permission or compatibility errors before retrying a message whose
+delivery is uncertain.
 
 ## Privacy and local data
 
-- No analytics, hosted dotChat service, or third-party account relay.
-- Conversation cache and drafts live under
+- **No analytics or hosted dotChat relay.** Account authentication is handled
+  through your installed Codex CLI.
+- **Local conversation data.** Cache and drafts live under
   `~/Library/Application Support/dotChat/`, partitioned by account, workspace,
   and room. Downloaded images are disposable cache data.
-- Credentials stay managed by Codex and are not written into the conversation
-  store. Logs and diagnostics must exclude tokens, messages, and signed URLs.
-- Personal avatars and real conversation fixtures are never repository assets.
-- The app runs outside App Sandbox because it launches the separately installed
-  Codex CLI. Local computer access for your Dot remains an official ChatGPT
-  setting; dotChat does not grant that access.
+- **Separate credential storage.** dotChat keeps access credentials in memory
+  and out of its conversation store; Codex manages the shared login.
+- **Synthetic repository assets.** Screenshots and test fixtures do not contain
+  personal conversations or account avatars.
 
-## App icon and license
+The app runs outside App Sandbox so it can launch the separately installed
+Codex CLI. Local computer access for your Dot remains an official ChatGPT
+setting.
 
-The app icon uses OpenAI's default white cloud-and-eyes Dot avatar, with blue
-and graphite backgrounds for light and dark appearance. Its Icon Composer source is
-[`dotChatIcon.icon`](App/Resources/dotChatIcon.icon); regenerate previews with
-`./scripts/export-icons.sh` using Icon Composer bundled in Xcode.
+## Contributing
 
-| Default | Dark |
-|:--:|:--:|
-| <img src="assets/icons/dotChat-default.png" width="112" alt="White cloud-and-eyes Dot on blue"> | <img src="assets/icons/dotChat-dark.png" width="112" alt="White cloud-and-eyes Dot on graphite"> |
+Focused bug reports and pull requests are welcome. For a bug report, include
+your macOS version, dotChat version or commit, Codex version, and steps to
+reproduce the issue. Include the relevant test results when proposing a change.
 
-Original dotChat code is [MIT licensed](LICENSE). The OpenAI avatar artwork is
-excluded from that license and attributed in the [third-party notices](THIRD_PARTY_NOTICES.md),
-alongside the dependencies' upstream licenses. dotChat is an independent project
-and is not affiliated with OpenAI.
+Keep private conversations, credentials, personal avatars, and signed download
+URLs out of issues, logs, screenshots, and test fixtures.
+
+## License and attribution
+
+Original dotChat code is [MIT licensed](LICENSE).
+
+The app icon uses OpenAI's default white cloud-and-eyes Dot avatar on a near-black
+background in both light and dark appearance. **The OpenAI artwork
+is excluded from dotChat's MIT license.** Its attribution and licenses for
+dependencies and adapted code are recorded in [Third-party notices](THIRD_PARTY_NOTICES.md).
+
+The editable icon source is
+[`dotChatMonochrome.icon`](App/Resources/dotChatMonochrome.icon).
+
+ChatGPT and Codex are OpenAI trademarks. dotChat is an independent project and
+is not affiliated with OpenAI.

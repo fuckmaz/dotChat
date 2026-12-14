@@ -59,6 +59,31 @@ private func connectedService(extra: [FixtureReply]) async throws -> (LiveDotSer
 
 @Suite("Native Dot transport", .serialized)
 struct TransportTests {
+    @Test func wireReactionsPreserveEmojiAndIgnoreMalformedOrForeignParticipants() throws {
+        let raw = #"{"id":"reacted","created_at":"2026-12-13T12:00:00Z","account_user_id":"test-human","content":{"text":"Hello"},"reactions":{"test~dot-member":"👨‍👩‍👧‍👦","test-human":"👍🏽","stranger":"❤️","future":17}}"#
+        let wire = try JSONDecoder().decode(WireMessage.self, from: Data(raw.utf8))
+        let message = try wire.domain(viewerID: "test-human", dotMemberID: "test~dot-member")
+        #expect(message.reactions == ["test~dot-member": "👨‍👩‍👧‍👦", "test-human": "👍🏽"])
+        #expect(message.text == "Hello")
+        for reactions in ["null", "{}", "17", #"{"test~dot-member":"","test-human":"bad\nreaction"}"#] {
+            let json = #"{"id":"empty","created_at":"2026-12-13T12:00:00Z","content":{"text":"Readable"},"reactions":\#(reactions)}"#
+            let decoded = try JSONDecoder().decode(WireMessage.self, from: Data(json.utf8))
+            #expect(decoded.reactions.isEmpty)
+            #expect(decoded.content.text == "Readable")
+        }
+    }
+
+    @Test func liveMessageChangesIdentifyTheTargetAndIgnoreOtherRooms() async throws {
+        let (service, _, _) = try await connectedService(extra: [])
+        let stream = await service.events()
+        let frames = #"[{"topic_id":"calpico-chatgpt-messaging","payload":{"type":"calpico-message-update","payload":{"room_id":"another-room","message_id":"private-other"}}},{"topic_id":"calpico-chatgpt-messaging","payload":{"type":"calpico-message-update","payload":{"room_id":"test-room","message_id":"older-reacted-message"}}}]"#
+        try await service.receiveLive(Data(frames.utf8))
+        var iterator = stream.makeAsyncIterator()
+        guard case .messageChanged(let id) = await iterator.next() else { Issue.record("Expected targeted message change"); return }
+        #expect(id == "older-reacted-message")
+        await service.disconnect()
+    }
+
     @Test func liveProgressRoutesInlineLabelsAndPartialReplyClearsThem() async throws {
         let (service, _, _) = try await connectedService(extra: [])
         let stream = await service.events()
@@ -198,5 +223,35 @@ struct TransportTests {
         #expect(try CodexCredential.parse(token: valid).identity == AccountIdentity(accountID: "account", userID: "viewer"))
         let invalid = try token(.object(["https://api.openai.com/auth": .object(["chatgpt_account_id": .string("account")])]))
         #expect(throws: DotChatError.authenticationRequired) { try CodexCredential.parse(token: invalid) }
+    }
+}
+
+private final class FileDownloadFixture: URLProtocol, @unchecked Sendable {
+    override class func canInit(with request: URLRequest) -> Bool { true }
+    override class func canonicalRequest(for request: URLRequest) -> URLRequest { request }
+    override func startLoading() {
+        let url = request.url!
+        let size = url.lastPathComponent == "large" ? 104_857_601 : 7
+        let response = HTTPURLResponse(url: url, statusCode: 200, httpVersion: nil,
+                                       headerFields: ["Content-Length": String(size)])!
+        client?.urlProtocol(self, didReceive: response, cacheStoragePolicy: .notAllowed)
+        client?.urlProtocol(self, didLoad: Data("fixture".utf8))
+        client?.urlProtocolDidFinishLoading(self)
+    }
+    override func stopLoading() {}
+}
+
+@Test func nativeDownloadChecksDeclaredSizeAndWritesTemporaryFile() async throws {
+    let configuration = URLSessionConfiguration.ephemeral
+    configuration.protocolClasses = [FileDownloadFixture.self]
+    let client = DotURLSessionClient(configuration: configuration)
+    let request = URLRequest(url: URL(string: "https://example.invalid/small")!)
+    let (url, response) = try await client.downloadFile(for: request)
+    defer { try? FileManager.default.removeItem(at: url) }
+    #expect(response.statusCode == 200)
+    #expect(try Data(contentsOf: url) == Data("fixture".utf8))
+    let oversized = URLRequest(url: URL(string: "https://example.invalid/large")!)
+    await #expect(throws: DotChatError.invalidAttachment("This attachment is too large to preview.")) {
+        _ = try await client.downloadFile(for: oversized)
     }
 }

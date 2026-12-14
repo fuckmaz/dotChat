@@ -26,12 +26,14 @@ private struct MarkdownBlocks: View {
 }
 
 private struct MarkdownBlockView: View {
+    @Environment(\.findPhrase) private var query
+    @Environment(\.chatBodyFontSize) private var fontSize
     let block: any Markup
     var body: some View {
         if let code = block as? CodeBlock {
             CodeBlockView(code: code.code, language: code.language)
         } else if let heading = block as? Heading {
-            inline(markdownInlineSource(heading)).font(.system(size: heading.level == 1 ? 21 : 17, weight: .semibold))
+            inline(markdownInlineSource(heading)).font(.system(size: fontSize + (heading.level == 1 ? 7 : 3), weight: .semibold))
         } else if let list = block as? UnorderedList {
             listContent(Array(list.children), start: nil)
         } else if let list = block as? OrderedList {
@@ -47,7 +49,7 @@ private struct MarkdownBlockView: View {
             Divider().padding(.vertical, 4)
         } else if block is HTMLBlock {
             // Treat remote HTML as plain text; never execute or embed it.
-            SwiftUI.Text(block.detachedFromParent.format()).font(.body.monospaced()).foregroundStyle(.secondary)
+            FindText(block.detachedFromParent.format()).font(.system(size: fontSize, design: .monospaced)).foregroundStyle(.secondary)
         } else {
             inline(block.detachedFromParent.format())
         }
@@ -57,7 +59,7 @@ private struct MarkdownBlockView: View {
         let source = value.trimmingCharacters(in: .newlines)
         let parsed = try? AttributedString(markdown: source,
             options: .init(interpretedSyntax: .inlineOnlyPreservingWhitespace))
-        return SwiftUI.Text(parsed ?? AttributedString(source))
+        return SwiftUI.Text(FindHighlight.apply(parsed ?? AttributedString(source), query: query))
     }
 
     private func listContent(_ items: [any Markup], start: Int?) -> some View {
@@ -74,9 +76,10 @@ private struct MarkdownBlockView: View {
 }
 
 private struct CodeBlockView: View {
+    @Environment(\.chatBodyFontSize) private var fontSize
     let code: String
     let language: String?
-    @State private var copied = false
+    @State private var copyRequest: UUID?
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
             HStack {
@@ -85,17 +88,22 @@ private struct CodeBlockView: View {
                 Spacer()
                 Button {
                     NSPasteboard.general.clearContents()
-                    NSPasteboard.general.setString(code, forType: .string)
-                    copied = true
+                    copyRequest = NSPasteboard.general.setString(code, forType: .string) ? UUID() : nil
                 } label: {
-                    Label(copied ? "Copied" : "Copy", systemImage: copied ? "checkmark" : "doc.on.doc")
+                    Label(copyRequest != nil ? "Copied" : "Copy", systemImage: copyRequest != nil ? "checkmark" : "doc.on.doc")
                         .font(.caption)
                 }.buttonStyle(.plain).help("Copy code")
+                    .task(id: copyRequest) {
+                        guard copyRequest != nil else { return }
+                        do { try await Task.sleep(for: .seconds(2)) } catch { return }
+                        copyRequest = nil
+                    }
+                    .onChange(of: code) { copyRequest = nil }
             }.padding(.horizontal, 12).padding(.vertical, 8)
             Divider()
             ScrollView(.horizontal) {
-                SwiftUI.Text(code.trimmingCharacters(in: .newlines))
-                    .font(.system(.body, design: .monospaced)).textSelection(.enabled)
+                FindText(code.trimmingCharacters(in: .newlines))
+                    .font(.system(size: max(12, fontSize - 1), design: .monospaced)).textSelection(.enabled)
                     .padding(12)
             }
         }
@@ -105,6 +113,7 @@ private struct CodeBlockView: View {
 }
 
 private struct MarkdownTableView: View {
+    @Environment(\.findPhrase) private var query
     let table: Markdown.Table
     var body: some View {
         ScrollView(.horizontal) {
@@ -134,7 +143,8 @@ private struct MarkdownTableView: View {
         // Swift Markdown's formatter traps on individual table cells. Only
         // format their inline children; table structure belongs to this Grid.
         let text = markdownInlineSource(cell)
-        return SwiftUI.Text((try? AttributedString(markdown: text, options: .init(interpretedSyntax: .inlineOnlyPreservingWhitespace))) ?? AttributedString(text))
+        let parsed = try? AttributedString(markdown: text, options: .init(interpretedSyntax: .inlineOnlyPreservingWhitespace))
+        return SwiftUI.Text(FindHighlight.apply(parsed ?? AttributedString(text), query: query))
     }
 }
 

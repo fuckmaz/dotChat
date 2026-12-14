@@ -1,6 +1,6 @@
 # Implementation and verification tracker
 
-Updated: 2026-12-12.
+Updated: 2026-12-14.
 
 ## Completed
 
@@ -55,27 +55,109 @@ Updated: 2026-12-12.
 - Version 0.1.5 (6): all 29 native tests and Release packaging passed. Logs: `/tmp/dotchat-native-015.log`, `/tmp/dotchat-package-015.log`; native result: `.build/xcode/Logs/Test/Test-dotChat-2026.12.12_22-16-44-+0100.xcresult`. No core/service code changed.
 - Version 0.1.5 (6): installed `/Applications/dotChat.app` with verified archive CRC/SHA-256, version/build, absence of tests, and installed strict/deep ad-hoc signature. Previous bundle retained under ignored `artifacts/previous-installed-bacb41ca86c64d05b76f40e0d5f52b21.app`. Existing processes require a quit/reopen; no new interactive launch is claimed.
 - Version 0.1.5 (6): [GitHub Actions run 49027376505](https://github.com/fuckmaz/dotChat/actions/runs/49027376505) passed all 33 core tests, 29 native tests, and the unsigned Release build for `d90d3ef3f543e50431330827bf3b3c75ee34a5d3`. The subsequent evidence update changes documentation only.
+- Version 0.1.6 (7): made the existing graphite dark/monochrome icon the default in all standard appearances, retaining the unmodified OpenAI cloud-and-eyes artwork. All three exported icon previews now match and were visually reviewed. Release packaging passed; the extracted archive and installed `/Applications/dotChat.app` passed archive CRC/SHA-256, arm64, version/build, absence-of-test-bundle, resource parity, and strict/deep ad-hoc signature checks. Launch Services registration was refreshed; the installed compiled default icon was exported and visually confirmed as graphite. Previous app: ignored `artifacts/previous-installed-e99aba110d9b485fb20e5f69a53eb6e0.app`. No application logic changed or new interactive acceptance was performed.
+- Version 0.1.6 (7): macOS `NSWorkspace.icon(forFile:)` resolved the installed app to the graphite icon, visually inspected in `artifacts/dotChat-workspace-icon-016.png`. This checks the system-resolved file icon, not an interactive Dock screenshot.
+- Version 0.1.7 (8): changed the default window width from 820 to 700 points, matching the user's saved 701-point frame while preserving window autosave. Moved Open in Browser into the account menu and replaced its generic icon with the existing user avatar component (profile picture when available, initials fallback, disconnected account symbol). Kept a fixed 32-point label and native menu padding. All 29 native tests passed; synthetic light/dark renders at 700 points and a dark activity render at the 560-point minimum were visually reviewed. Updated repository screenshots. Native result: `.build/xcode/Logs/Test/Test-dotChat-2026.12.12_23-46-37-+0100.xcresult`; log: `/tmp/dotchat-native-017.log`.
+- Version 0.1.7 (8): Release packaging passed and `/Applications/dotChat.app` was updated with verified archive CRC/SHA-256, arm64, version/build, absence of tests, bundled resource parity, and strict/deep ad-hoc signature. Previous app: ignored `artifacts/previous-installed-dea7485d4c29498dbb2d0eb2b3e60a86.app`. Running app was preserved and needs a quit/reopen. Native computer-use startup again failed with `Sky Computer Use native pipe startup failed`; real-account profile photo display, menu clicks, and saved-frame behavior remain interactive checks. No core/service code changed and no messages were sent.
+- Version 0.1.8 (9): adopted native Liquid Glass APIs from the installed macOS 27 SDK, following [Apple's adoption guidance](https://developer.apple.com/documentation/technologyoverviews/adopting-liquid-glass) and [materials guidance](https://developer.apple.com/design/human-interface-guidelines/materials). The composer uses separate glass input/attachment/send surfaces in a `GlassEffectContainer`; search and composer bars register native scroll-edge effects through `safeAreaBar`. New-message, connection, and selected Settings actions use native glass button styles. The conversation remains nearly black with opaque message surfaces; the 700-point default, plain centered identity, profile menu, and graphite app icon are preserved. Added explicit opaque control treatments for Reduce Transparency or increased contrast, with a preview-only environment override that can only reduce effects.
+- Version 0.1.8 (9): all 33 native tests passed, including four added cases for a multiline draft with an attachment at 560 × 480, light/dark opaque search/composer layouts, and the compact disconnected view. Native editor bounds and draft contents are checked. Final log: `/tmp/dotchat-native-018.log`; result: `.build/xcode/Logs/Test/Test-dotChat-2026.12.13_00-07-16-+0100.xcresult`. Offscreen bitmap capture omits Liquid Glass compositor layers and has additional capture artifacts, so these captures are layout evidence only; live reflections, hover, scroll-edge legibility, focus, and actual system accessibility transitions are not claimed verified. README retains its explicitly labeled 0.1.7 screenshots pending a reliable live capture.
+- Version 0.1.8 (9): Release packaging passed and `/Applications/dotChat.app` was updated with verified archive CRC/SHA-256, arm64, version/build, no test bundle, resource parity, and strict/deep ad-hoc signature. Previous app: ignored `artifacts/previous-installed-952f4ab9588d4083a4f5006781059be6.app`. The running app was preserved; quit/reopen to load the update. Native computer use was retried on 2026-12-13 and failed with `Sky Computer Use native pipe startup failed`, leaving installed interactive acceptance open. No core/service code changed or messages were sent.
+
+- Latest refinement, version 0.1.9 (10): removed the shared toolbar background around the account menu so only the circular avatar remains. Menu actions and its fixed-size target are retained. The oval is absent in visually reviewed light/dark native renders; all 33 native tests and Release packaging passed. Native log: `/tmp/dotchat-native-019.log`; result: `.build/xcode/Logs/Test/Test-dotChat-2026.12.13_18-30-08-+0100.xcresult`. Installed `/Applications/dotChat.app` passed archive CRC/SHA-256, arm64, version/build, no-test-bundle, resource parity, and strict/deep ad-hoc signature checks. Previous app: ignored `artifacts/previous-installed-8e78e2c3566547c383e9028b2992864e.app`. Running process was preserved; quit/reopen is needed. Actual profile-photo/menu interaction remains manual acceptance.
+
+- Version 0.1.10 (11): preserved and rendered message reactions using the participant-to-emoji map verified in the pinned [Codex transport](https://github.com/openai/codex/blob/a54d700dd8b59490c037d65884ffe90d2d7b7574/codex-rs/tui/src/dot/transport.rs#L235). Added grouped emoji badges with counts and participant attribution; malformed entries are ignored without losing message content. Domain decoding remains compatible with cached messages that predate reactions. Live message-change events queue a targeted history read, including older loaded messages, without resetting pagination or moving a transcript that is being read away from the bottom. Queued updates and delayed responses are discarded on disconnect/account changes.
+- Version 0.1.10 (11): all 39 core tests and 37 native tests passed. New coverage includes legacy cache decoding, cache round-trip, reaction replacement/removal with unchanged message timestamps, emoji variants, malformed/foreign entries, room filtering, targeted older-message refresh, scroll/cursor preservation, and delayed refresh after disconnect. Synthetic reaction badges were visually reviewed in dark and minimum-width light captures (`artifacts/screenshots/reactions-dark.png`, `artifacts/screenshots/reactions-light-560.png`). Logs: `/tmp/dotchat-core-0110.log`, `/tmp/dotchat-native-0110.log`; native result: `.build/xcode/Logs/Test/Test-dotChat-2026.12.13_18-41-21-+0100.xcresult`.
+- Version 0.1.10 (11): a read-only Swift probe connected to the real account, read two distinct 20-message pages, and decoded reactions on four user messages. The five-second live observation connected successfully but did not observe a new reaction change. No messages or reactions were published. Counts-only log: `/tmp/dotchat-reactions-live-0110.log`.
+- Version 0.1.10 (11): Release packaging passed and `/Applications/dotChat.app` was updated with verified archive CRC/SHA-256, arm64, version/build, no-test-bundle, resource parity, and strict/deep ad-hoc signature. Previous app: ignored `artifacts/previous-installed-4a32740b4e634347bc639dea3511a08a.app`. Running app was preserved; quit/reopen is needed. Interactive real-account reaction/VoiceOver acceptance remains open.
+
+- Version 0.1.11 (12): refined reaction badges to overlap the message bubble's top edge, inset 10 points horizontally, with compact neutral surfaces and a subtle shadow. Added space above the bubble and inside its top edge so reactions do not overlap sender labels or message text. Native dark and minimum-width light renders were visually reviewed (`artifacts/screenshots/reactions-0111-dark.png`, `artifacts/screenshots/reactions-0111-light-560.png`). All 37 native tests passed; the unchanged core suite passed all 39 tests in 0.1.10. Native log: `/tmp/dotchat-native-0111.log`; result: `.build/xcode/Logs/Test/Test-dotChat-2026.12.13_18-45-43-+0100.xcresult`.
+- Version 0.1.11 (12): Release packaging passed and `/Applications/dotChat.app` was updated with verified archive CRC/SHA-256, arm64, version/build, no-test-bundle, resource parity, and strict/deep ad-hoc signature. Previous app: ignored `artifacts/previous-installed-9caf768d8d6a47d08b190666ebe9b930.app`. Running app was preserved; quit/reopen is needed.
+
+- Version 0.1.12 (13): compared actual [Apple Messages reference imagery](https://support.apple.com/en-ae/guide/messages/ichtb967d30b/mac) with the reaction placement. Corrected the sides: outgoing reactions attach at top-left, incoming reactions at top-right, facing the conversation. Used explicit bubble-relative positions and intrinsic badge sizing so badges do not drift over short messages. The badge center sits 6 points beyond the appropriate horizontal edge and on the bubble's top edge, retaining the existing half-overlap height and text/header clearance. Visually reviewed dark incoming/outgoing reactions and a minimum-width light short reply. Retained previews: `artifacts/screenshots/reactions-0112-dark.png`, `artifacts/screenshots/reactions-0112-light-560.png`.
+- Version 0.1.12 (13): all 37 native tests and Release packaging passed; the unchanged core suite last passed all 39 tests in 0.1.10. Log: `/tmp/dotchat-native-0112.log`; result: `.build/xcode/Logs/Test/Test-dotChat-2026.12.13_20-39-22-+0100.xcresult`. Installed `/Applications/dotChat.app` passed archive CRC/SHA-256, arm64, version/build, no-test-bundle, resource parity, and strict/deep ad-hoc signature checks. Previous app: ignored `artifacts/previous-installed-c981e545369a4a50b2b04da6736001a6.app`. Running app was preserved; quit/reopen is needed. Actual installed interaction remains a manual check.
+
+- Version 0.1.13 (14): added contextual find that keeps the full transcript visible, outlines the active matching bubble, searches downloaded message text and attachment names with case/diacritic-insensitive matching, and cycles results through Return / Command–G / Shift–Command–G or previous/next buttons. Closing find restores the preceding reading position. Repeated Command–F refocuses find; incoming messages retain the selected match without scrolling to the bottom. Search state clears on account loss and explicit disconnect.
+- Version 0.1.13 (14): added a “Latest” action whenever reading away from the bottom, with “New messages” when applicable, plus Shift–Command–J. Added persistent 13/14/16/18/20-point reading sizes in Settings → Appearance and View menu controls for larger/smaller/default text. Message text, Markdown headings/code/tables and the native editor scale together. Font changes defer while marked text is active and apply after commit. Added an offline/reconnecting composer footer and Command–R refresh/reconnect; drafts remain editable and are never automatically sent.
+- Version 0.1.13 (14): all 39 core tests and 43 native tests passed. New coverage checks contextual search, attachment/diacritic matching, wraparound navigation, stable selection with incoming messages, account isolation, find/editor focus, minimum-window 20-point text layout, offline draft layout, and composition preservation during reading-size changes. Synthetic dark find/large-text and light offline previews were reviewed (`artifacts/screenshots/daily-find-large-560.png`, `artifacts/screenshots/daily-offline-560.png`); offscreen compositor artifacts remain, so they establish layout rather than live glass appearance. Logs: `/tmp/dotchat-core-0113.log`, `/tmp/dotchat-native-0113.log`; native result: `.build/xcode/Logs/Test/Test-dotChat-2026.12.14_11-50-09-+0100.xcresult`.
+- Version 0.1.13 (14): Release packaging passed and `/Applications/dotChat.app` was updated with verified archive CRC/SHA-256, arm64, version/build, no-test-bundle, resource parity and strict/deep ad-hoc signature checks. Previous app: ignored `artifacts/previous-installed-903603a9f2604e639d241ae46dd130e2.app`. Installation record: `artifacts/installed-0113.json`. Running app was preserved; quit/reopen is needed. Native computer use was retried on December 14 and again failed with `Sky Computer Use native pipe startup failed`; installed interaction and actual macOS accessibility transitions remain open. No real messages were sent.
+
+- Version 0.1.14 (15): fixed paging recovery across reconnects, preserved the existing history cursor, added wake/network recovery and last-sync feedback, and stopped reaction refreshes from moving the transcript. Added an unread reply marker, quiet opt-in reply notifications with optional previews, and a conversation jump when a notification is opened.
+- Version 0.1.14 (15): added Saved Messages and Files to the Conversation menu, a quote editor that appends to the draft, explicit cancellable batches of earlier-history search, date and attachment filters, Command–Return preference, and failed-send dismissal. Quick Look shows loading feedback, attachment downloads are reused within the session, upload progress uses transmitted bytes, and Save As stages replacements before changing the destination. Connection and activity have separate locations, and dates and timestamps have stronger contrast.
+- Version 0.1.14 (15): 39 core and 47 native tests passed. New checks cover paging across reconnect, older search and filters, quote and bookmark actions, failed file staging and overwrite, and the Command–Return mode. The narrow dark date-filter render was reviewed. Release archive and installed signature, architecture, bundle metadata, and icon resources verified. Installation record: `artifacts/installed-0114.json`. Real sleep/wake, system notifications, live progress, keyboard navigation, and VoiceOver remain interactive checks.
+
+- Version 0.1.15 (16): switched the account menu to a plain avatar button to remove the pill shown in the menu-open screenshot. Added Finder-compatible file promises to downloadable attachment cards in chat and in Conversation → Files. Dropping fetches or reuses the attachment and copies it to the supplied destination. A native test verifies the promise callback, byte-for-byte copying, existing-file protection, and download reuse. All 48 native tests and Release packaging passed. Installed app and archive verified. Live hover and Finder gesture checks remain open because native automation failed to start.
 
 ## Outstanding
 
+- Installed contextual find focus/navigation and reading-position restoration, Latest button/shortcuts, reading-size persistence/actual input-method changes, and offline footer/reconnect behavior. Synthetic model/component/render checks passed as recorded above.
+
+- Installed real-account reaction badges and live visual updates; compare with the official client. Parsing real history and synthetic live update/render coverage passed, as recorded above.
+
 - Installed Dock appearance checks for the compiled default/dark app icon.
-- After quit/reopen into 0.1.5: interactive header/account-menu, plain identity hover behavior, and active-Dot progress checks; official-client visual cross-check. The user has confirmed live chat works in 0.1.1. Native plain header and toolbar-spacing renders were visually reviewed as described above.
+- Installed Liquid Glass reflections/hover, scrolling under the bars with tall drafts, keyboard focus rings, and actual macOS accessibility preference transitions. Current native captures cover the opaque layout and bounds only.
+- In the installed build: interactive header/account-menu, plain identity hover behavior, and active-Dot progress checks; official-client visual cross-check. The user has confirmed live chat works in 0.1.1. Native plain header and toolbar-spacing renders were visually reviewed as described above.
 - Interactive keyboard shortcuts, real input-method candidate confirmation, VoiceOver, file panels, drag/drop, system paste, Quick Look, increased contrast, and reduced motion acceptance. The component tests above cover only their explicitly listed native paths.
+
+## 0.1.16 reliability and performance
+
+- Catch-up reads back to a confirmed history checkpoint. A cancelled or failed page cannot advance it. The original 20 cached plus 25 new message scenario now shows all 45. A second test interrupts catch-up while a newer reply arrives over the live stream.
+- Find transfers first responder synchronously and disables publication until closed. The installed demo kept an existing draft intact when typing immediately after Command–F. Return changed the result, Escape and Command–L restored editor focus.
+- Unread navigation clears its marker. An unsuccessful status check preserves uncertain delivery. Late acknowledgements clean up staged attachments. Saved Messages retains local copies when history is cleared, with migration for legacy IDs as the messages become available.
+- Visible messages and search results are reused. The median of five alternating synthetic queries against 10,000 messages fell from 184.9 ms to 17.8 ms in an optimized model harness. This measures the query, counter, selection and navigation availability, excluding UI rendering and network time.
+- Draft-only edits use a small separate record. Downloads stream to temporary files with a 100 MiB limit, thumbnail cache limits, and cleanup at disconnect or history clear. A local HTTP server verified file integrity, refused redirects, and oversized transfers with and without Content-Length.
+- All 43 core and 54 native tests passed. Release packaging, ZIP CRC, SHA-256 manifest and installed deep signature checks passed. No live publication was performed. See [the remaining acceptance checks](TESTING.md).
+
+## 0.1.17 monochrome icon
+
+- The default, dark and tinted source fills use neutral charcoal. The white cloud artwork is unchanged. The new resource name is `dotChatMonochrome`.
+- The three exported previews match. macOS returned identical default and dark icons for the installed bundle. The installed fallback ICNS has the same charcoal background. Visual confirmation of the pinned Dock tile remains open.
+
+## 0.1.18 near-black icon
+
+The white cloud artwork stays unchanged. Both installed macOS appearance previews match and use a near-black background (`#090909`).
+
+## 0.1.19 attachment cards
+
+Cleared the native drag overlay’s default and alternate titles while retaining the accessible preview label. The shared card identifies PDFs, images, videos and text documents using monochrome glyphs. All 56 native tests passed. Reviewed light and dark synthetic chat renders with all four attachment types. Live Finder drag and Quick Look remain open.
+
+## 0.1.20 reaction spacing, app icon and visual review
+
+Removed the 10 extra points of bubble padding and the 12 points above reacted messages. The badge overlaps only the edge, including two distinct emoji on a short reply. Sender headers resume after a day or unread divider. Initial navigation shows the latest message in short windows without overriding an unread marker, Find or a requested jump.
+
+Fixed low-contrast draft file names, preserved extensions in long names, hid unavailable attachment actions and removed empty Copy actions. Cleared stale code-copy feedback, corrected the filtered empty state and removed duplicate offline reconnect controls.
+
+The pinned Dock icon reverted to blue on quit even when the running app and file icon were black. Refreshed the Dock and verified the tile remained black after repeated launch and quit cycles. Both installed macOS appearance renders were identical. The package checks for obsolete ICNS files and the expected near-black fills. The app reads its own icon resource at launch. Old project rollback bundles are preserved under `artifacts/rollback.noindex` with a .backup suffix so they are not registered as applications.
+
+All 43 core and 61 native tests passed. Installed demo captures and synthetic native screenshots are in `artifacts/audit-0120/review.html`. Two ordinary demo launches opened the chat automatically. During second-instance testing with forced appearance arguments the chat was opened from File → Open dotChat. Real-account messaging, notification delivery, VoiceOver and Finder file promises remain unverified.
+
+## 0.1.21 follow the latest message
+
+The transcript follows content and viewport changes while at the bottom. Scrolling up pauses following, including across sends. Returning to the bottom or Jump to Latest resumes it. Find keeps its own navigation and restore behavior. The previous 130-point threshold has been replaced with three points of layout tolerance above the composer.
+
+All 43 core and 62 native tests passed. The hosted scroll regression covers same-ID reply growth, composing, a real scroll-wheel event delivered directly to the hosted view, Find, sending in history, returning during a demo reply, a bulk history update and resizing. The minimum-size offscreen multiline glass composer fixture logged a SwiftUI multiple-updates-per-frame warning. The scroll regression and installed demo launch did not log that warning. Real-account delivery was not exercised.
+
+## 0.1.22 Orbit demo reaction
+
+The shared mock history now gives Alex’s second message a heart from Orbit. Updated the standard repository screenshots. Verified both appearances in the installed app using isolated demo instances and File → Open dotChat. Native captures are in `artifacts/demo-0122/`. The demo changes do not write to a live account.
+
+All 44 core and 62 native tests passed. The same isolated offscreen multiline glass warning was present. It did not appear during either installed demo run.
+
+## 0.1.23 daily use
+
+Implemented selected items 1–9, 12 and 15. Control–Option–D toggles the chat. Near the top, an upward scroll loads one older page after the gesture settles. The 400-point window keeps following the latest message through text reflow. Find highlights text and filenames. Hover actions, bookmarks, searchable and sortable libraries, draft previews, reusable slash prompts and a five-second keyboard hint keep the main conversation compact.
+
+The optional macOS authentication gate conceals chat and Settings and suppresses notification previews. Existing file storage is unchanged. See `docs/TESTING.md` for the 44 core and 72 native test results, synthetic authentication and keyboard coverage, and remaining interactive checks.
+
+## 0.1.24 quieter hover controls
+
+Removed the capsule behind Copy, Quote and Save. The symbols use nine-point type at reduced opacity. The individual control under the pointer becomes fully visible, and Increase Contrast keeps the full set legible. The 23 × 22 point click areas, tooltips, accessibility labels and context menu are unchanged.
+
+All 44 core and 73 native tests passed. Checked synthetic hover screenshots and the installed demo in both appearances.
 
 ## Verified local development artifact
 
-- Installed app: `/Applications/dotChat.app`, version 0.1.5 (6); quit/reopen the running app to load it.
-- Archive: `artifacts/dotChat-0.1.5-macOS-arm64.zip` (3,135,091 bytes).
-- SHA-256: `e1f6bc1e886bad3b768166e4d0dfbe10ec24c67d8af86d1509a972f1c358fe53`.
-- Build/package log: `/tmp/dotchat-package-015.log`.
-- Ad-hoc signature verifies; Developer ID signing and notarization are deferred.
-
-Native computer-use automation was retried on 2026-12-12. Direct app access
-returned `Sky Computer Use native pipe startup failed`. This remains a
-verification limitation; no agent-driven manual UI, official
-client, or Dock acceptance is claimed.
-
-The 0.1.5 development build is installed and ready for user testing. Follow
-[the acceptance checklist](TESTING.md). The remaining interactive acceptance
-checks above stay open until their evidence is recorded. This is an ad-hoc
-development build, not a notarized release.
+- Installed app `/Applications/dotChat.app`, version 0.1.24 (25).
+- Archive `artifacts/dotChat-0.1.24-macOS-arm64.zip` (3,629,930 bytes).
+- SHA-256 `908aa71cb3fc90189263fb5cf3d80d6fc6aa5c3dd9be833fcbfd1ce247a7c044`.
+- Logs `/tmp/dotchat-0124-package.log`, `/tmp/dotchat-0124-native.log`, `/tmp/dotchat-0124-core.log`. Installation record `artifacts/installed-0124.json`.
+- Verified archive checksum, installed ad-hoc signature, monochrome icon and installed demo. Developer ID signing and notarization remain deferred.

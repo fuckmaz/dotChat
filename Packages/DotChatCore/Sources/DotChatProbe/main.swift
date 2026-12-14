@@ -79,6 +79,8 @@ struct DotChatProbe {
                                       "distinct_ids": Set(older.messages.map(\.id)).isDisjoint(with: Set(page.messages.map(\.id)))])
                 messages += older.messages
             }
+            report("reactions", ["messages_with_reactions": messages.filter { !$0.reactions.isEmpty }.count,
+                                  "user_messages_with_reactions": messages.filter { $0.role == .user && !$0.reactions.isEmpty }.count])
             for (kind, url) in [("dot", session.dot.avatarURL), ("user", session.user.avatarURL)] {
                 do {
                     guard let url else { report("avatar_" + kind, ["available": false]); continue }

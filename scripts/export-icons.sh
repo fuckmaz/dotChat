@@ -7,7 +7,7 @@ project_root="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")/.." && pwd)"
 developer_dir="$(xcode-select -p)"
 xcode_contents="${developer_dir%/Developer}"
 icon_tool="${xcode_contents}/Applications/Icon Composer.app/Contents/Executables/ictool"
-icon_source="${project_root}/App/Resources/dotChatIcon.icon"
+icon_source="${project_root}/App/Resources/dotChatMonochrome.icon"
 output_dir="${project_root}/assets/icons"
 
 if [[ ! -x "${icon_tool}" ]]; then

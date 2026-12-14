@@ -5,14 +5,17 @@ public enum MessageReconciler {
     public static func merge(existing: [Message], incoming: [Message]) -> [Message] {
         var byID = Dictionary(existing.map { ($0.id, $0) }, uniquingKeysWith: newest)
         for message in incoming {
-            if let previous = byID[message.id], previous.updatedAt > message.updatedAt { continue }
-            // A confirmed server message replaces an optimistic copy of this publication.
-            if message.delivery == .sent, let requestID = message.requestID {
-                byID = byID.filter { key, value in
-                    key == message.id || value.requestID != requestID || value.delivery == .sent
-                }
-            }
+            if let previous = byID[message.id],
+               previous.updatedAt > message.updatedAt ||
+               (previous.updatedAt == message.updatedAt && previous.deletedAt != nil && message.deletedAt == nil) { continue }
             byID[message.id] = message
+        }
+        // Filter optimistic copies once, even when merging many history pages.
+        let confirmed = Set(byID.values.compactMap { $0.delivery == .sent && $0.role == .user ? $0.requestID : nil })
+        if !confirmed.isEmpty, byID.values.contains(where: { $0.delivery != .sent }) {
+            byID = byID.filter { _, value in
+                value.delivery == .sent || value.requestID.map(confirmed.contains) != true
+            }
         }
         return byID.values.sorted {
             $0.createdAt == $1.createdAt ? $0.id < $1.id : $0.createdAt < $1.createdAt
@@ -20,13 +23,28 @@ public enum MessageReconciler {
     }
 
     public static func apply(_ incoming: [Message], to snapshot: inout ConversationSnapshot) {
-        snapshot.messages = merge(existing: snapshot.messages, incoming: incoming)
+        if incoming.count == 1, let message = incoming.first, message.delivery == .sent,
+           let last = snapshot.messages.last, last.createdAt < message.createdAt,
+           !snapshot.messages.contains(where: { $0.id == message.id }) {
+            snapshot.messages.append(message)
+        } else {
+            snapshot.messages = merge(existing: snapshot.messages, incoming: incoming)
+        }
         let acknowledged = Set(incoming.filter { $0.role == .user && $0.delivery == .sent }.compactMap(\.requestID))
+        if var saved = snapshot.bookmarks, !saved.isEmpty {
+            for message in incoming {
+                guard let old = saved[message.id], message.updatedAt >= old.updatedAt else { continue }
+                saved[message.id] = message.deletedAt == nil ? message : nil
+            }
+            snapshot.bookmarks = saved
+        }
         snapshot.pendingSends.removeAll { acknowledged.contains($0.id) }
     }
 
     public static func visibleMessages(in snapshot: ConversationSnapshot) -> [Message] {
-        let acknowledged = Set(snapshot.messages.filter { $0.delivery == .sent }.compactMap(\.requestID))
+        // Snapshots stored by apply are already ordered and deduplicated.
+        if snapshot.pendingSends.isEmpty { return snapshot.messages.filter { $0.deletedAt == nil } }
+        let acknowledged = Set(snapshot.messages.filter { $0.role == .user && $0.delivery == .sent }.compactMap(\.requestID))
         let optimistic = snapshot.pendingSends.filter { !acknowledged.contains($0.id) }
             .map { $0.message(senderID: snapshot.session.user.id) }
         return merge(existing: snapshot.messages, incoming: optimistic).filter { $0.deletedAt == nil }

@@ -4,65 +4,111 @@ import UniformTypeIdentifiers
 import DotChatCore
 
 struct ComposerView: View {
-    @Bindable var model: ChatViewModel
     @Environment(\.colorScheme) private var colorScheme
+    @Environment(\.chatBodyFontSize) private var fontSize
+    @AppStorage("sendWithCommandReturn") private var sendWithCommandReturn = false
+    @Bindable var model: ChatViewModel
     @State private var editorHeight: CGFloat = 26
     @State private var dropTargeted = false
 
+    @State private var promptIndex = 0
+    @State private var dismissedPrompt: String?
+
+    private var suggestions: [SavedPrompt] {
+        guard !model.showingSearch, dismissedPrompt != model.draft else { return [] }
+        return model.prompts.matches(model.draft)
+    }
+
+    private func insert(_ prompt: SavedPrompt) {
+        guard model.prompts.matches(model.draft).contains(prompt) else { return }
+        model.draft = prompt.body
+        dismissedPrompt = prompt.body
+        model.draftChanged()
+        model.focusRequest = UUID()
+    }
+
+    private func handlePromptKey(_ key: UInt16) -> Bool {
+        let items = suggestions
+        guard !items.isEmpty else { return false }
+        switch key {
+        case 53: dismissedPrompt = model.draft
+        case 125, 126:
+            promptIndex = (promptIndex + (key == 125 ? 1 : items.count - 1)) % items.count
+        case 36, 76, 48: insert(items[min(promptIndex, items.count - 1)])
+        default: return false
+        }
+        return true
+    }
+
     var body: some View {
-        VStack(alignment: .leading, spacing: 9) {
-            if !model.draftAttachments.isEmpty {
-                ScrollView(.horizontal) {
-                    HStack(spacing: 7) {
-                        ForEach(model.draftAttachments) { attachment in
-                            HStack(spacing: 7) {
-                                Image(systemName: "doc.fill").foregroundStyle(.secondary)
-                                Text(attachment.name).lineLimit(1).frame(maxWidth: 170)
-                                Button { model.removeAttachment(attachment.id) } label: {
-                                    Image(systemName: "xmark.circle.fill").foregroundStyle(.secondary)
-                                }.buttonStyle(.plain).help("Remove \(attachment.name)")
-                            }
-                            .font(.caption).padding(.horizontal, 10).padding(.vertical, 8)
-                            .background(.primary.opacity(0.05), in: RoundedRectangle(cornerRadius: 8))
-                        }
-                    }
-                }.scrollIndicators(.hidden)
+        VStack(spacing: 6) {
+            if !suggestions.isEmpty {
+                promptMenu
             }
+            controls
+        }
+        .onChange(of: model.draft) { _, value in
+            promptIndex = 0
+            if value != dismissedPrompt { dismissedPrompt = nil }
+        }
+    }
+
+    private var promptMenu: some View {
+        let items = suggestions
+        return ScrollViewReader { proxy in
+            ScrollView {
+                VStack(spacing: 0) {
+                    ForEach(items.enumerated(), id: \.element.id) { index, item in
+                        Button { insert(item) } label: {
+                            HStack {
+                                Text("/" + item.name).fontWeight(.medium).lineLimit(1).layoutPriority(1)
+                                Text(item.body).foregroundStyle(.secondary).lineLimit(1)
+                                Spacer(minLength: 0)
+                                if promptIndex == index { Image(systemName: "return") }
+                            }
+                            .padding(.horizontal, 10).frame(height: 30)
+                            .background(promptIndex == index ? Color.accentColor.opacity(0.16) : .clear,
+                                        in: RoundedRectangle(cornerRadius: 8))
+                            .contentShape(Rectangle())
+                        }.buttonStyle(.plain).id(item.id)
+                    }
+                }
+            }
+            .frame(height: CGFloat(min(3, items.count) * 30))
+            .onChange(of: promptIndex) { _, index in
+                if items.indices.contains(index) { proxy.scrollTo(items[index].id) }
+            }
+        }.padding(5).background(.quaternary.opacity(0.4), in: RoundedRectangle(cornerRadius: 12))
+    }
+
+    private var controls: some View {
+        GlassEffectContainer(spacing: 8) {
             HStack(alignment: .bottom, spacing: 10) {
                 Button { model.chooseAttachments() } label: {
                     Image(systemName: "plus").font(.system(size: 17, weight: .medium))
-                        .frame(width: 28, height: 28)
+                        .frame(width: 20, height: 20)
                 }
-                .buttonStyle(.plain).foregroundStyle(.secondary)
+                .chatGlassButton().buttonBorderShape(.circle).controlSize(.large)
+                .frame(width: 44, height: 44)
                 .disabled(model.session == nil || model.draftAttachments.count >= 10)
                 .help("Attach an image or document").accessibilityLabel("Add attachment")
 
-                NativeComposer(text: $model.draft, measuredHeight: $editorHeight,
-                               focusRequest: model.focusRequest,
-                               placeholder: model.session.map { "Message \($0.dot.displayName)" } ?? "Message your Dot",
-                               onSend: { model.send() }, onChange: { model.draftChanged() },
-                               onFiles: { urls in Task { await model.addAttachments(urls) } },
-                               onImage: { model.addPastedImage($0) })
-                    // A different account or room must never inherit an active
-                    // input-method composition, even when both drafts are empty.
-                    .id(model.session?.conversationKey)
-                    .frame(height: min(max(editorHeight, 26), 152))
-                    .accessibilityIdentifier("messageComposer")
+                editor
 
-                Button { model.send() } label: {
-                    Image(systemName: "arrow.up").font(.system(size: 14, weight: .bold))
-                        .foregroundStyle(model.canSend ? Color.white : Color.secondary)
-                        .frame(width: 29, height: 29)
-                        .background(model.canSend ? Color.accentColor : Color.primary.opacity(0.06), in: Circle())
+                Button {
+                    if !handlePromptKey(36) { model.send() }
+                } label: {
+                    Image(systemName: suggestions.isEmpty ? "arrow.up" : "return").font(.system(size: 15, weight: .semibold))
+                        .frame(width: 20, height: 20)
                 }
-                .buttonStyle(.plain).disabled(!model.canSend)
-                .help("Send message (Return)").accessibilityLabel("Send message")
+                .chatGlassButton(prominent: true).buttonBorderShape(.circle).controlSize(.large)
+                .tint(.accentColor).frame(width: 44, height: 44)
+                .disabled(suggestions.isEmpty && !model.canSend)
+                .help(suggestions.isEmpty ? (sendWithCommandReturn ? "Send message (Command–Return)" : "Send message (Return)") : "Insert prompt")
+                .accessibilityLabel(suggestions.isEmpty ? "Send message" : "Insert prompt")
                 .accessibilityIdentifier("sendMessage")
             }
         }
-        .padding(12)
-        .background(ChatPalette.composer(colorScheme), in: RoundedRectangle(cornerRadius: 18))
-        .overlay(RoundedRectangle(cornerRadius: 18).stroke(dropTargeted ? Color.accentColor : Color.primary.opacity(0.12), lineWidth: dropTargeted ? 2 : 1))
         .onDrop(of: [.fileURL, .png], isTargeted: $dropTargeted) { providers in
             for provider in providers {
                 if provider.hasItemConformingToTypeIdentifier("public.file-url") {
@@ -80,13 +126,67 @@ struct ComposerView: View {
             return !providers.isEmpty
         }
     }
+
+    private var editor: some View {
+        VStack(alignment: .leading, spacing: 9) {
+            if !model.draftAttachments.isEmpty {
+                ScrollView(.horizontal) {
+                    HStack(spacing: 7) {
+                        ForEach(model.draftAttachments) { attachment in
+                            HStack(spacing: 7) {
+                                Button { model.previewDraft(attachment.id) } label: {
+                                    HStack(spacing: 6) {
+                                        Image(systemName: "eye").foregroundStyle(.secondary)
+                                        Text(attachment.name).lineLimit(1).truncationMode(.middle).frame(maxWidth: 156)
+                                    }.contentShape(Rectangle())
+                                }
+                                .buttonStyle(.plain).help("Quick Look " + attachment.name)
+                                .accessibilityLabel("Preview " + attachment.name)
+                                Button { model.removeAttachment(attachment.id) } label: {
+                                    Image(systemName: "xmark.circle.fill").foregroundStyle(.secondary)
+                                }.buttonStyle(.plain).help("Remove \(attachment.name)")
+                                    .accessibilityLabel("Remove \(attachment.name)")
+                            }
+                            .foregroundStyle(colorScheme == .dark ? Color.white : Color.black)
+                            .font(.caption).padding(.horizontal, 10).padding(.vertical, 8)
+                            .background(.primary.opacity(0.05), in: RoundedRectangle(cornerRadius: 8))
+                        }
+                    }
+                }.scrollIndicators(.hidden)
+            }
+            NativeComposer(text: $model.draft, measuredHeight: $editorHeight,
+                           fontSize: fontSize, autofocus: !model.showingSearch, focusRequest: model.focusRequest, sendWithCommandReturn: sendWithCommandReturn,
+                           placeholder: model.session.map { "Message \($0.dot.displayName)" } ?? "Message your Dot",
+                           onPromptKey: handlePromptKey,
+                           onSend: {
+                               if model.showingSearch { model.openSearch() }
+                               else if !handlePromptKey(36) { model.send() }
+                           }, onChange: { model.draftChanged() },
+                           onFiles: { urls in Task { await model.addAttachments(urls) } },
+                           onImage: { model.addPastedImage($0) })
+                // A different account or room must never inherit an active
+                // input-method composition, even when both drafts are empty.
+                .id(model.session?.conversationKey)
+                .frame(height: min(max(editorHeight, 26), 152))
+                .accessibilityIdentifier("messageComposer")
+        }
+        .padding(.horizontal, 14).padding(.vertical, 10)
+        .frame(maxWidth: .infinity)
+        .chatGlassSurface()
+        .overlay(RoundedRectangle(cornerRadius: 24, style: .continuous)
+            .stroke(dropTargeted ? Color.accentColor : .clear, lineWidth: 2))
+    }
 }
 
 private struct NativeComposer: NSViewRepresentable {
     @Binding var text: String
     @Binding var measuredHeight: CGFloat
+    let fontSize: CGFloat
+    let autofocus: Bool
     let focusRequest: UUID
+    let sendWithCommandReturn: Bool
     let placeholder: String
+    let onPromptKey: (UInt16) -> Bool
     let onSend: () -> Void
     let onChange: () -> Void
     let onFiles: ([URL]) -> Void
@@ -105,7 +205,7 @@ private struct NativeComposer: NSViewRepresentable {
         editor.isAutomaticTextReplacementEnabled = true
         editor.isContinuousSpellCheckingEnabled = true
         editor.drawsBackground = false
-        editor.font = .systemFont(ofSize: 14)
+        editor.font = .systemFont(ofSize: fontSize)
         editor.textColor = .labelColor
         editor.insertionPointColor = .controlAccentColor
         editor.textContainerInset = NSSize(width: 0, height: 4)
@@ -118,6 +218,7 @@ private struct NativeComposer: NSViewRepresentable {
         editor.onSend = onSend
         editor.onFiles = onFiles
         editor.onImage = onImage
+        editor.sendWithCommandReturn = sendWithCommandReturn
         editor.placeholder = placeholder
         editor.setAccessibilityLabel("Message")
         editor.setAccessibilityIdentifier("messageComposer")
@@ -132,15 +233,27 @@ private struct NativeComposer: NSViewRepresentable {
         if editor.string != text,
            !editor.hasMarkedText() || text != context.coordinator.lastModelText {
             editor.string = text
+            editor.setSelectedRange(NSRange(location: text.utf16.count, length: 0))
         }
         context.coordinator.lastModelText = text
+        if !editor.hasMarkedText(), editor.font?.pointSize != fontSize {
+            editor.font = .systemFont(ofSize: fontSize)
+        }
+        editor.sendWithCommandReturn = sendWithCommandReturn
         editor.placeholder = placeholder
+        editor.onPromptKey = onPromptKey
         editor.onSend = onSend; editor.onFiles = onFiles; editor.onImage = onImage
         editor.needsDisplay = true
         context.coordinator.measure(editor)
         if context.coordinator.lastFocus != focusRequest {
             context.coordinator.lastFocus = focusRequest
-            DispatchQueue.main.async { editor.window?.makeFirstResponder(editor) }
+            if autofocus {
+                let coordinator = context.coordinator
+                DispatchQueue.main.async {
+                    guard coordinator.parent.autofocus else { return }
+                    editor.window?.makeFirstResponder(editor)
+                }
+            }
         }
     }
     @MainActor final class Coordinator: NSObject, NSTextViewDelegate {
@@ -173,16 +286,29 @@ private struct NativeComposer: NSViewRepresentable {
 
 @MainActor
 final class ComposerTextView: NSTextView {
+    var onPromptKey: ((UInt16) -> Bool)?
     var onSend: (() -> Void)?
     var onFiles: (([URL]) -> Void)?
     var onImage: ((Data) -> Void)?
     var placeholder = ""
+    var sendWithCommandReturn = false
     override func keyDown(with event: NSEvent) {
         let returnKey = event.keyCode == 36 || event.keyCode == 76
-        if returnKey && !event.modifierFlags.contains(.shift) && !event.modifierFlags.contains(.option)
-            && !hasMarkedText() {
-            onSend?()
-        } else { super.keyDown(with: event) }
+        let command = event.modifierFlags.contains(.command)
+        if !hasMarkedText(), event.modifierFlags.intersection([.command, .control, .option, .shift]).isEmpty,
+           onPromptKey?(event.keyCode) == true { return }
+        if returnKey && !hasMarkedText() {
+            if !event.modifierFlags.contains(.shift) && !event.modifierFlags.contains(.option),
+               !sendWithCommandReturn || command {
+                onSend?()
+                return
+            }
+            if sendWithCommandReturn && !command {
+                insertNewline(nil)
+                return
+            }
+        }
+        super.keyDown(with: event)
     }
     override func paste(_ sender: Any?) {
         if !pasteAttachment(from: .general) { super.paste(sender) }

@@ -1,16 +1,34 @@
 import AppKit
 import SwiftUI
+import UserNotifications
 
 struct SettingsView: View {
     @Bindable var model: ChatViewModel
+    @AppStorage(ChatTextSize.preferenceKey) private var textSize = ChatTextSize.standard.rawValue
     @AppStorage("appearance") private var appearance = "system"
+    @AppStorage("sendWithCommandReturn") private var sendWithCommandReturn = false
+    @AppStorage("replyNotifications") private var replyNotifications = false
+    @AppStorage("replyNotificationPreviews") private var replyNotificationPreviews = false
+    @AppStorage(ChatShortcut.preferenceKey) private var globalShortcut = true
+    @State private var managingPrompts = false
+    @State private var notificationStatus: String?
+    @State private var requestingNotifications = false
     @State private var confirmClear = false
+    enum Tab: String, CaseIterable { case account, appearance, chat, storage }
+    @State var selectedTab: Tab = .account
+
     var body: some View {
-        TabView {
+        TabView(selection: $selectedTab) {
             Form {
                 Section {
                     HStack(spacing: 12) {
-                        AvatarView(name: model.session?.user.name ?? "Your account", url: model.session?.user.avatarURL, size: 44)
+                        if let user = model.session?.user {
+                            AvatarView(name: user.name, url: user.avatarURL, size: 44)
+                        } else {
+                            Image(systemName: "person.crop.circle")
+                                .resizable().frame(width: 44, height: 44).foregroundStyle(.secondary)
+                                .accessibilityHidden(true)
+                        }
                         VStack(alignment: .leading, spacing: 3) {
                             Text(model.session?.user.name ?? "ChatGPT account").font(.headline)
                             Text(model.statusLabel).foregroundStyle(.secondary).font(.callout)
@@ -30,22 +48,23 @@ struct SettingsView: View {
                         .textFieldStyle(.roundedBorder)
                         .help("Leave empty to find your installed Codex CLI automatically.")
                     HStack {
-                        Button("Choose…") { chooseCodex() }
+                        Button("Choose…") { chooseCodex() }.chatGlassButton()
                         Button("Reconnect") { Task { await model.reconnectWithSavedPath() } }
-                            .disabled(model.isConnecting)
+                            .chatGlassButton(prominent: true)
+                            .disabled(model.isConnecting || model.isSending)
                         Spacer()
                     }
                     Text("Codex manages your ChatGPT sign-in. Disconnecting dotChat keeps your Codex login intact.")
                         .font(.caption).foregroundStyle(.secondary)
                 }
                 HStack {
-                    Button("Open ChatGPT") { model.openChatGPT() }
+                    Button("Open ChatGPT") { model.openChatGPT() }.chatGlassButton()
                     Spacer()
-                    Button("Disconnect dotChat") { Task { await model.disconnect() } }
+                    Button("Disconnect dotChat") { Task { await model.disconnect() } }.chatGlassButton()
                         .disabled(model.session == nil)
                 }
             }
-            .formStyle(.grouped).tabItem { Label("Account", systemImage: "person.crop.circle") }
+            .formStyle(.grouped).tabItem { Label("Account", systemImage: "person.crop.circle") }.tag(Tab.account)
 
             Form {
                 Section("Appearance") {
@@ -57,38 +76,126 @@ struct SettingsView: View {
                     Text("Follow your Mac’s appearance or choose a theme for dotChat.")
                         .font(.caption).foregroundStyle(.secondary)
                 }
-            }.formStyle(.grouped).tabItem { Label("Appearance", systemImage: "circle.lefthalf.filled") }
+                Section("Reading") {
+                    Picker("Text size", selection: $textSize) {
+                        ForEach(ChatTextSize.allCases) { size in Text(size.label).tag(size.rawValue) }
+                    }
+                    Text("A little more room for your thoughts.")
+                        .font(.system(size: ChatTextSize.resolved(textSize).points))
+                        .padding(.vertical, 4)
+                    Text("Applies to messages and the message editor. You can also use the View menu.")
+                        .font(.caption).foregroundStyle(.secondary)
+                }
+            }.formStyle(.grouped).tabItem { Label("Appearance", systemImage: "circle.lefthalf.filled") }.tag(Tab.appearance)
+
+            Form {
+                Section("Shortcuts") {
+                    Toggle("Show or hide dotChat with ⌃⌥D", isOn: Binding(
+                        get: { globalShortcut },
+                        set: { enabled in
+                            globalShortcut = enabled
+                            ChatShortcut.shared.register(enabled)
+                        }))
+                        .disabled(model.isDemo)
+                    if globalShortcut && ChatShortcut.shared.unavailable {
+                        Text("Shortcut unavailable. Free Control–Option–D and re-enable it here.")
+                            .font(.caption).foregroundStyle(.secondary)
+                    }
+                    Button("Manage Reusable Prompts…") { managingPrompts = true }
+                        .disabled(model.session == nil)
+                }
+                Section("Composer") {
+                    Picker("Send messages with", selection: $sendWithCommandReturn) {
+                        Text("Return").tag(false)
+                        Text("Command–Return").tag(true)
+                    }
+                }
+                Section("Privacy") {
+                    Toggle("Lock conversation with Touch ID", isOn: Binding(
+                        get: { model.access.enabled },
+                        set: { enabled in
+                            Task {
+                                await model.access.setEnabled(enabled)
+                                if model.access.enabled {
+                                    UNUserNotificationCenter.current().removeAllDeliveredNotifications()
+                                }
+                            }
+                        }))
+                        .disabled(model.isDemo || model.access.checking)
+                    Text("Locks when you leave dotChat and hides notification previews. Unlock with Touch ID or your Mac login. Local files are unchanged.")
+                        .font(.caption).foregroundStyle(.secondary)
+                    if let error = model.access.error {
+                        Text(error).font(.caption).foregroundStyle(.secondary)
+                    }
+                }
+                Section("Notifications") {
+                    Toggle("Notify me of new replies", isOn: Binding(
+                        get: { replyNotifications },
+                        set: { enabled in
+                            if enabled { Task { await enableNotifications() } }
+                            else {
+                                replyNotifications = false
+                                UNUserNotificationCenter.current().removeAllDeliveredNotifications()
+                            }
+                        }))
+                        .disabled(requestingNotifications || model.isDemo)
+                    Toggle("Show message previews", isOn: Binding(
+                        get: { !model.access.enabled && replyNotificationPreviews },
+                        set: { replyNotificationPreviews = $0 }))
+                        .disabled(!replyNotifications || model.isDemo || model.access.enabled)
+                    Text("Replies can notify you while dotChat is running in the background.")
+                        .font(.caption).foregroundStyle(.secondary)
+                    if let notificationStatus {
+                        Text(notificationStatus).font(.caption).foregroundStyle(.secondary)
+                    }
+                }
+            }.formStyle(.grouped).tabItem { Label("Chat", systemImage: "bubble.left") }.tag(Tab.chat)
 
             Form {
                 Section("Local storage") {
                     LabeledContent("Downloaded messages", value: "\(model.snapshot?.messages.count ?? 0)")
                     LabeledContent("Pending messages", value: "\(model.snapshot?.pendingSends.count ?? 0)")
                     Button("Clear Downloaded History…") { confirmClear = true }
-                        .disabled(model.session == nil || model.isSending)
-                    Text("Clears downloaded messages on this Mac. Your drafts, pending messages, and ChatGPT conversation are kept.")
+                        .disabled(model.session == nil || model.isSending || model.isConnecting)
+                    Text("Clears downloaded messages on this Mac. Your saved messages, drafts, pending messages, and ChatGPT conversation are kept.")
                         .font(.caption).foregroundStyle(.secondary)
                 }
                 Section("Diagnostics") {
                     Button("Export Diagnostics…") { model.exportDiagnostics() }
-                    Text("Includes app and system versions, connection status, and message counts. No messages, account identifiers, credentials, or file URLs.")
+                    Text("Includes app and system versions, sync time, connection status, message and transfer counts. No messages, account identifiers, credentials, or file URLs.")
                         .font(.caption).foregroundStyle(.secondary)
                 }
                 Section {
                     Text("dotChat is an independent app. Its ChatGPT Dot connection may need updates when the service changes.")
                         .font(.caption).foregroundStyle(.secondary)
                 }
-            }.formStyle(.grouped).tabItem { Label("Storage", systemImage: "internaldrive") }
+            }.formStyle(.grouped).tabItem { Label("Storage", systemImage: "internaldrive") }.tag(Tab.storage)
         }
         .frame(width: 520, height: 440)
         .padding(.top, 12)
         .preferredColorScheme(appearance == "light" ? .light : appearance == "dark" ? .dark : nil)
+        .sheet(isPresented: $managingPrompts) {
+            PromptManager(library: model.prompts)
+                .id(model.session?.conversationKey)
+        }
         .confirmationDialog("Clear downloaded history?", isPresented: $confirmClear) {
             Button("Clear Downloaded History", role: .destructive) { Task { await model.clearLocalCache() } }
             Button("Cancel", role: .cancel) {}
         } message: {
-            Text("Your drafts and pending messages stay on this Mac. Your conversation in ChatGPT is unchanged.")
+            Text("Your saved messages, drafts and pending messages stay on this Mac. Your conversation in ChatGPT is unchanged.")
         }
     }
+    private func enableNotifications() async {
+        requestingNotifications = true
+        defer { requestingNotifications = false }
+        do {
+            replyNotifications = try await UNUserNotificationCenter.current().requestAuthorization(options: [.alert])
+            notificationStatus = replyNotifications ? nil : "Allow dotChat notifications in System Settings."
+        } catch {
+            notificationStatus = "Couldn’t enable notifications. " + error.localizedDescription
+        }
+    }
+
     private func chooseCodex() {
         let panel = NSOpenPanel()
         panel.canChooseDirectories = false

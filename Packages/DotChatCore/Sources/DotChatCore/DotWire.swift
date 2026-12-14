@@ -81,8 +81,9 @@ struct WireMessage: Decodable, Sendable {
     let content: WireContent
     let requestID: String?
     let deletedAt: String?
+    let reactions: [String: String]
     enum CodingKeys: String, CodingKey {
-        case id, role, content
+        case id, role, content, reactions
         case createdAt = "created_at", updatedAt = "updated_at", accountUserID = "account_user_id"
         case requestID = "request_id", deletedAt = "deleted_at"
     }
@@ -96,6 +97,14 @@ struct WireMessage: Decodable, Sendable {
         content = (try? c.decode(WireContent.self, forKey: .content)) ?? WireContent()
         requestID = try? c.decode(String.self, forKey: .requestID)
         deletedAt = try? c.decode(String.self, forKey: .deletedAt)
+        let rawReactions = (try? c.decode([String: WireJSON].self, forKey: .reactions)) ?? [:]
+        reactions = rawReactions.reduce(into: [:]) { result, entry in
+            guard !entry.key.isEmpty, entry.key.count <= 256,
+                  let emoji = entry.value.string, !emoji.isEmpty, emoji.count <= 8, emoji.utf8.count <= 128,
+                  !emoji.unicodeScalars.contains(where: { $0.properties.generalCategory == .control
+                      || $0.properties.generalCategory == .lineSeparator || $0.properties.generalCategory == .paragraphSeparator }) else { return }
+            result[entry.key] = emoji
+        }
     }
     func domain(viewerID: String, dotMemberID: String) throws -> Message {
         guard let date = WireDates.parse(createdAt) else { throw DotChatError.unexpectedResponse }
@@ -104,7 +113,8 @@ struct WireMessage: Decodable, Sendable {
         return Message(id: id, senderID: author, role: mappedRole, text: content.text ?? "",
                        attachments: content.attachments.enumerated().map { $0.element.domain(messageID: id, index: $0.offset) },
                        createdAt: date, updatedAt: updatedAt.flatMap(WireDates.parse),
-                       requestID: requestID.flatMap(UUID.init(uuidString:)), deletedAt: deletedAt.flatMap(WireDates.parse))
+                       requestID: requestID.flatMap(UUID.init(uuidString:)), deletedAt: deletedAt.flatMap(WireDates.parse),
+                       reactions: reactions.filter { $0.key == viewerID || $0.key == dotMemberID })
     }
 }
 struct WireContent: Decodable, Sendable {

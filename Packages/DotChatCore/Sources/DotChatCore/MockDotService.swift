@@ -19,7 +19,8 @@ public actor MockDotService: DotService {
                     text: "A little structure can make a big difference.\n\n1. Choose one priority for each morning.\n2. Protect two quiet hours for it.\n3. Keep the afternoon open for smaller tasks.\n\nWhat would you like to move forward first?",
                     createdAt: date.addingTimeInterval(10)),
             Message(id: "demo-3", senderID: "demo-user", role: .user,
-                    text: "The new app. Let’s keep it simple and thoughtful.", createdAt: date.addingTimeInterval(90)),
+                    text: "The new app. Let’s keep it simple and thoughtful.", createdAt: date.addingTimeInterval(90),
+                    reactions: [Self.session.dot.id: "❤️"]),
             Message(id: "demo-4", senderID: "demo-dot", role: .assistant,
                     text: "That sounds like a good place to start. I’ll help you turn the next small step into something useful.\n\n**A clear conversation. A little more focus.**",
                     createdAt: date.addingTimeInterval(100))

@@ -80,3 +80,50 @@ import Testing
     #expect(visible.count == 1)
     #expect(visible.first?.id == "server-1")
 }
+
+@Test func draftOnlyWritesPreserveHistoryAndCannotResurrectSentText() async throws {
+    let cache = try ConversationCache.make(inMemory: true)
+    var snapshot = ConversationSnapshot(session: MockDotService.session)
+    let key = snapshot.session.conversationKey
+    let message = Message(id: "1", senderID: "demo-dot", role: .assistant, text: "Saved")
+    snapshot.messages = [message]
+    snapshot.bookmarks = [message.id: message]
+    snapshot.syncedThroughID = message.id
+    try await cache.save(snapshot)
+    snapshot.draft = "Typing"
+    snapshot.messages = []
+    try await cache.saveDraft(snapshot)
+    let loaded = try await cache.load(for: key)
+    #expect(loaded?.messages == [message])
+    #expect(loaded?.bookmarks?[message.id] == message)
+    #expect(loaded?.syncedThroughID == message.id)
+    #expect(loaded?.draft == "Typing")
+    snapshot.draft = ""
+    try await cache.save(snapshot)
+    #expect(try await cache.load(for: key)?.draft == "")
+    snapshot.draft = "Must be removed"
+    try await cache.saveDraft(snapshot)
+    try await cache.clear(for: key)
+    #expect(try await cache.load(for: key) == nil)
+}
+
+@Test func bookmarkCopiesFollowEditsAndDeletions() {
+    var snapshot = ConversationSnapshot(session: MockDotService.session)
+    var message = Message(id: "1", senderID: "demo-dot", role: .assistant, text: "Old")
+    snapshot.bookmarks = ["1": message]
+    message.text = "Changed"
+    MessageReconciler.apply([message], to: &snapshot)
+    #expect(snapshot.bookmarks?["1"]?.text == "Changed")
+    message.deletedAt = .now
+    MessageReconciler.apply([message], to: &snapshot)
+    #expect(snapshot.bookmarks?.isEmpty == true)
+}
+
+@Test func equalTimestampDoesNotResurrectDeletedMessage() {
+    var original = Message(id: "old", senderID: "demo-dot", role: .assistant, text: "Removed")
+    let stale = original
+    original.deletedAt = .now
+    var snapshot = ConversationSnapshot(session: MockDotService.session, messages: [original])
+    MessageReconciler.apply([stale], to: &snapshot)
+    #expect(MessageReconciler.visibleMessages(in: snapshot).isEmpty)
+}

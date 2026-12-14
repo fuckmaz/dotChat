@@ -1,18 +1,123 @@
 import Foundation
+import Synchronization
 import UniformTypeIdentifiers
 
 protocol DotHTTPClient: Sendable {
     func data(for request: URLRequest) async throws -> (Data, HTTPURLResponse)
+    func downloadFile(for request: URLRequest) async throws -> (URL, HTTPURLResponse)
+    func upload(for request: URLRequest, body: Data, progress: @escaping @Sendable (Double) -> Void) async throws -> (Data, HTTPURLResponse)
+}
+
+extension DotHTTPClient {
+    // In-memory transports used by synthetic tests.
+    func downloadFile(for request: URLRequest) async throws -> (URL, HTTPURLResponse) {
+        let (data, response) = try await data(for: request)
+        let file = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        try data.write(to: file, options: .atomic)
+        return (file, response)
+    }
+
+    func upload(for request: URLRequest, body: Data, progress: @escaping @Sendable (Double) -> Void) async throws -> (Data, HTTPURLResponse) {
+        var request = request
+        request.httpBody = body
+        return try await data(for: request)
+    }
+}
+
+private final class UploadProgressDelegate: NSObject, URLSessionTaskDelegate {
+    let report: @Sendable (Double) -> Void
+    init(_ report: @escaping @Sendable (Double) -> Void) { self.report = report }
+    func urlSession(_ session: URLSession, task: URLSessionTask, didSendBodyData bytesSent: Int64,
+                    totalBytesSent: Int64, totalBytesExpectedToSend: Int64) {
+        guard totalBytesExpectedToSend > 0 else { return }
+        report(min(1, Double(totalBytesSent) / Double(totalBytesExpectedToSend)))
+    }
+
+    func urlSession(_ session: URLSession, task: URLSessionTask, willPerformHTTPRedirection response: HTTPURLResponse,
+                    newRequest request: URLRequest) async -> URLRequest? { nil }
 }
 final class DotNoRedirectDelegate: NSObject, URLSessionTaskDelegate, @unchecked Sendable {
     func urlSession(_ session: URLSession, task: URLSessionTask,
                     willPerformHTTPRedirection response: HTTPURLResponse, newRequest request: URLRequest,
                     completionHandler: @escaping @Sendable (URLRequest?) -> Void) { completionHandler(nil) }
 }
+/// One file per session. The serial URLSession delegate queue owns all
+/// mutable state after resume. Cancellation only touches the session.
+private final class FileTransferDelegate: NSObject, URLSessionDataDelegate, @unchecked Sendable {
+    static let maxBytes = 100 * 1024 * 1024
+    private let file = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+    private var handle: FileHandle?
+    private var count = 0
+    private var failure: Error?
+    private var result: CheckedContinuation<(URL, HTTPURLResponse), Error>?
+    private let tooLarge = DotChatError.invalidAttachment("This attachment is too large to preview.")
+
+    func run(_ request: URLRequest, configuration: URLSessionConfiguration) async throws -> (URL, HTTPURLResponse) {
+        try Task.checkCancellation()
+        try Data().write(to: file, options: .withoutOverwriting)
+        do {
+            try FileManager.default.setAttributes([.posixPermissions: 0o600], ofItemAtPath: file.path)
+            handle = try FileHandle(forWritingTo: file)
+            let session = URLSession(configuration: configuration, delegate: self, delegateQueue: nil)
+            defer { session.invalidateAndCancel() }
+            let task = session.dataTask(with: request)
+            let armed = Mutex(false)
+            return try await withTaskCancellationHandler {
+                try await withCheckedThrowingContinuation { continuation in
+                    result = continuation
+                    // A suspended task can complete on cancellation. Install
+                    // its continuation before allowing cancel to reach it.
+                    armed.withLock { $0 = true }
+                    if Task.isCancelled { task.cancel() } else { task.resume() }
+                }
+            } onCancel: {
+                if armed.withLock({ $0 }) { task.cancel() }
+            }
+        } catch {
+            try? handle?.close()
+            try? FileManager.default.removeItem(at: file)
+            throw error
+        }
+    }
+
+    func urlSession(_ session: URLSession, task: URLSessionTask,
+                    willPerformHTTPRedirection response: HTTPURLResponse, newRequest request: URLRequest,
+                    completionHandler: @escaping @Sendable (URLRequest?) -> Void) { completionHandler(nil) }
+
+    func urlSession(_ session: URLSession, dataTask: URLSessionDataTask, didReceive response: URLResponse,
+                    completionHandler: @escaping @Sendable (URLSession.ResponseDisposition) -> Void) {
+        if response.expectedContentLength > Self.maxBytes { failure = tooLarge }
+        completionHandler(failure == nil ? .allow : .cancel)
+    }
+
+    func urlSession(_ session: URLSession, dataTask: URLSessionDataTask, didReceive data: Data) {
+        guard failure == nil else { return }
+        do {
+            guard data.count <= Self.maxBytes - count else { throw tooLarge }
+            try handle?.write(contentsOf: data)
+            count += data.count
+        } catch {
+            failure = error
+            dataTask.cancel()
+        }
+    }
+
+    func urlSession(_ session: URLSession, task: URLSessionTask, didCompleteWithError error: Error?) {
+        guard let continuation = result else { return }
+        result = nil
+        do {
+            try handle?.close()
+            handle = nil
+            if let error = failure ?? error { throw error }
+            guard let http = task.response as? HTTPURLResponse else { throw DotChatError.unexpectedResponse }
+            continuation.resume(returning: (file, http))
+        } catch { continuation.resume(throwing: error) }
+    }
+}
+
 final class DotURLSessionClient: DotHTTPClient, @unchecked Sendable {
     let session: URLSession
-    init() {
-        let configuration = URLSessionConfiguration.ephemeral
+    init(configuration: URLSessionConfiguration = .ephemeral) {
         configuration.httpCookieStorage = nil
         configuration.httpShouldSetCookies = false
         configuration.urlCache = nil
@@ -20,8 +125,19 @@ final class DotURLSessionClient: DotHTTPClient, @unchecked Sendable {
         configuration.timeoutIntervalForResource = 180
         session = URLSession(configuration: configuration, delegate: DotNoRedirectDelegate(), delegateQueue: nil)
     }
+    func downloadFile(for request: URLRequest) async throws -> (URL, HTTPURLResponse) {
+        try await FileTransferDelegate().run(request, configuration: session.configuration)
+    }
+
     func data(for request: URLRequest) async throws -> (Data, HTTPURLResponse) {
         let (data, response) = try await session.data(for: request)
+        guard let http = response as? HTTPURLResponse else { throw DotChatError.unexpectedResponse }
+        return (data, http)
+    }
+    func upload(for request: URLRequest, body: Data, progress: @escaping @Sendable (Double) -> Void) async throws -> (Data, HTTPURLResponse) {
+        var request = request
+        request.httpBody = nil
+        let (data, response) = try await session.upload(for: request, from: body, delegate: UploadProgressDelegate(progress))
         guard let http = response as? HTTPURLResponse else { throw DotChatError.unexpectedResponse }
         return (data, http)
     }
@@ -176,7 +292,7 @@ public actor LiveDotService: DotService {
         var body = Data("--\(boundary)\r\nContent-Disposition: form-data; name=\"file\"; filename=\"\(escaped)\"\r\nContent-Type: \(mime)\r\n\r\n".utf8)
         body.append(bytes); body.append(Data("\r\n--\(boundary)--\r\n".utf8))
         let response = try await request(path: "messaging/rooms/\(context.session.dot.roomID)/files", method: "POST", body: body,
-                                         contentType: "multipart/form-data; boundary=\(boundary)", expected: context.session.account, timeout: 180)
+                                         contentType: "multipart/form-data; boundary=\(boundary)", expected: context.session.account, timeout: 180, uploadProgress: progress)
         let value = try JSONDecoder().decode(WireJSON.self, from: response)
         guard let id = value["id"].string, DotURLPolicy.validID(id) else { throw DotChatError.unexpectedResponse }
         progress(1)
@@ -206,6 +322,10 @@ public actor LiveDotService: DotService {
     public func download(_ attachment: AttachmentReference) async throws -> URL {
         guard let context else { throw DotChatError.notConnected }
         guard let id = attachment.fileID, DotURLPolicy.validID(id) else { throw DotChatError.invalidAttachment("This attachment cannot be downloaded.") }
+        let active = generation
+        if let size = attachment.byteCount, size > FileTransferDelegate.maxBytes {
+            throw DotChatError.invalidAttachment("This attachment is too large to preview.")
+        }
         let metadata: WireFileMetadata = try await json(path: "messaging/rooms/\(context.session.dot.roomID)/files/\(id)", expected: context.session.account)
         guard metadata.id == id else { throw DotChatError.unexpectedResponse }
         let location = try DotURLPolicy.downloadURL(metadata.downloadURL)
@@ -215,11 +335,14 @@ public actor LiveDotService: DotService {
             let credential = try await admittedCredential(matching: context.session.account)
             authorize(&request, credential: credential)
         }
-        let (data, response) = try await http.data(for: request)
+        let (temporary, response) = try await http.downloadFile(for: request)
+        defer { try? FileManager.default.removeItem(at: temporary) }
+        try Task.checkCancellation()
         try await checkIdentity(context.session.account)
+        guard generation == active else { throw CancellationError() }
         if location.authorized { recordThrottle(response) }
         try Self.validate(response)
-        guard data.count <= 100 * 1024 * 1024 else { throw DotChatError.invalidAttachment("This attachment is too large to preview.") }
+        guard let size = try temporary.resourceValues(forKeys: [.fileSizeKey]).fileSize, size <= FileTransferDelegate.maxBytes else { throw DotChatError.invalidAttachment("This attachment is too large to preview.") }
         let result = try await Task.detached(priority: .userInitiated) {
             let folder = FileManager.default.temporaryDirectory.appendingPathComponent("dotChat-downloads", isDirectory: true).appendingPathComponent(UUID().uuidString)
             try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true, attributes: [.posixPermissions: 0o700])
@@ -227,12 +350,24 @@ public actor LiveDotService: DotService {
             let clean = String(proposed.unicodeScalars.filter { !CharacterSet.controlCharacters.contains($0) }).prefix(128)
             let name = clean.isEmpty || clean == "." || clean == ".." ? "Attachment" : String(clean)
             let destination = folder.appendingPathComponent(name)
-            try data.write(to: destination, options: .atomic)
-            try FileManager.default.setAttributes([.posixPermissions: 0o600], ofItemAtPath: destination.path)
-            return destination
+            do {
+                try FileManager.default.moveItem(at: temporary, to: destination)
+                try FileManager.default.setAttributes([.posixPermissions: 0o600], ofItemAtPath: destination.path)
+                return destination
+            } catch {
+                try? FileManager.default.removeItem(at: folder)
+                throw error
+            }
         }.value
-        try await checkIdentity(context.session.account)
-        return result
+        do {
+            try await checkIdentity(context.session.account)
+            try Task.checkCancellation()
+            guard generation == active else { throw CancellationError() }
+            return result
+        } catch {
+            try? FileManager.default.removeItem(at: result.deletingLastPathComponent())
+            throw error
+        }
     }
     public func events() async -> AsyncStream<DotEvent> {
         let id = UUID()
@@ -330,7 +465,8 @@ public actor LiveDotService: DotService {
         request.setValue(credential.identity.accountID, forHTTPHeaderField: "ChatGPT-Account-Id")
     }
     private func request(path: String, query: [URLQueryItem] = [], method: String = "GET", body: Data? = nil,
-                         contentType: String = "application/json", expected: AccountIdentity, timeout: TimeInterval = 30) async throws -> Data {
+                         contentType: String = "application/json", expected: AccountIdentity, timeout: TimeInterval = 30,
+                         uploadProgress: (@Sendable (Double) -> Void)? = nil) async throws -> Data {
         let active = generation
         guard let url = URL(string: path, relativeTo: DotURLPolicy.backend)?.absoluteURL,
               url.host == "chatgpt.com", url.path.hasPrefix("/backend-api/") else { throw DotChatError.unexpectedResponse }
@@ -345,7 +481,11 @@ public actor LiveDotService: DotService {
             let credential = try await admittedCredential(matching: expected, refresh: attempt == 1)
             guard generation == active else { throw CancellationError() }
             authorize(&request, credential: credential)
-            let (data, response) = try await http.data(for: request)
+            let (data, response) = if let body, let uploadProgress {
+                try await http.upload(for: request, body: body, progress: uploadProgress)
+            } else {
+                try await http.data(for: request)
+            }
             try Task.checkCancellation()
             guard generation == active else { throw CancellationError() }
             try await checkIdentity(expected)
@@ -403,7 +543,6 @@ public actor LiveDotService: DotService {
                     }
                 }
                 defer { ping.cancel(); task.cancel(with: .goingAway, reason: nil) }
-                failures = 0
                 while !Task.isCancelled, generation == active {
                     let message = try await task.receive()
                     let data: Data
@@ -414,6 +553,7 @@ public actor LiveDotService: DotService {
                     try await checkIdentity(context.session.account)
                     guard generation == active else { return }
                     try await receiveLive(data)
+                    failures = 0
                 }
             } catch {
                 if error is CancellationError || generation != active || Task.isCancelled { return }
@@ -483,7 +623,9 @@ public actor LiveDotService: DotService {
                     emit(.message(message))
                 }
                 invalidate = true
-            case "calpico-message-update", "calpico-message-task-associated": invalidate = true
+            case "calpico-message-update", "calpico-message-task-associated":
+                if let id = payload["message_id"].string, DotURLPolicy.validID(id) { emit(.messageChanged(id)) }
+                else { invalidate = true }
             case "calpico-room-metadata-update":
                 invalidate = true
                 _ = try? await refreshProfile()

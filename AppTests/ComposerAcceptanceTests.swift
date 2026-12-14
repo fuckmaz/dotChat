@@ -9,6 +9,31 @@ import DotChatCore
 @Suite("Native composer components", .serialized)
 @MainActor
 struct ComposerAcceptanceTests {
+    @Test func slashMenuInsertsAnEditablePromptWithoutSending() async throws {
+        let harness = try await ComposerHarness.make()
+        defer { harness.close() }
+        let model = harness.model
+        let count = model.messages.count
+        model.draft = "/"
+        try await harness.settle { harness.editor.string == "/" }
+        harness.editor.keyDown(with: try keyEvent(keyCode: 125, window: harness.window))
+        harness.editor.keyDown(with: try keyEvent(keyCode: 36, window: harness.window))
+        let expected = model.prompts.prompts[1].body
+        try await harness.settle { harness.editor.string == expected }
+        #expect(model.draft == expected)
+        #expect(harness.editor.selectedRange().location == expected.utf16.count)
+        model.draft = "/pla"
+        try await harness.settle { harness.editor.string == "/pla" }
+        harness.editor.keyDown(with: try keyEvent(keyCode: 48, window: harness.window))
+        #expect(model.draft == model.prompts.prompts[2].body)
+        model.draft = "/sum"
+        try await harness.settle { harness.editor.string == "/sum" }
+        harness.editor.keyDown(with: try keyEvent(keyCode: 36, modifiers: .command, window: harness.window))
+        #expect(model.draft == model.prompts.prompts[0].body)
+        #expect(!model.isSending && model.messages.count == count)
+        await model.disconnect()
+    }
+
     @Test func returnAndKeypadReturnSendWithoutInsertingNewlines() async throws {
         let harness = try await ComposerHarness.make()
         defer { harness.close() }
@@ -20,6 +45,22 @@ struct ComposerAcceptanceTests {
         }
         #expect(sends == 2)
         #expect(harness.editor.string == "Ready to send")
+        await harness.model.disconnect()
+    }
+
+    @Test func commandReturnModeLetsReturnInsertNewlinesAndCommandReturnSend() async throws {
+        let harness = try await ComposerHarness.make()
+        defer { harness.close() }
+        var sends = 0
+        harness.editor.sendWithCommandReturn = true
+        harness.editor.onSend = { sends += 1 }
+        harness.editor.string = "First line"
+        harness.editor.setSelectedRange(NSRange(location: 10, length: 0))
+        harness.editor.keyDown(with: try keyEvent(keyCode: 36, window: harness.window))
+        #expect(harness.editor.string == "First line\n")
+        #expect(sends == 0)
+        harness.editor.keyDown(with: try keyEvent(keyCode: 36, modifiers: .command, window: harness.window))
+        #expect(sends == 1)
         await harness.model.disconnect()
     }
 
@@ -70,6 +111,23 @@ struct ComposerAcceptanceTests {
         harness.editor.keyDown(with: try keyEvent(keyCode: 36, window: harness.window))
         #expect(sends == 1)
         #expect(harness.editor.string == "候補")
+        await harness.model.disconnect()
+    }
+
+    @Test func readingSizeChangePreservesMarkedTextAndAppliesAfterCommit() async throws {
+        let harness = try await ComposerHarness.make()
+        defer { harness.close() }
+        harness.editor.setMarkedText("候補", selectedRange: NSRange(location: 2, length: 0),
+                                     replacementRange: NSRange(location: NSNotFound, length: 0))
+        harness.host.rootView = AnyView(ComposerView(model: harness.model).environment(\.chatBodyFontSize, 20))
+        for _ in 0..<10 { harness.host.view.layoutSubtreeIfNeeded(); try await Task.sleep(for: .milliseconds(10)) }
+        #expect(harness.editor.hasMarkedText())
+        #expect(harness.editor.string == "候補")
+        #expect(harness.editor.font?.pointSize == 14)
+        harness.editor.insertText("候補", replacementRange: NSRange(location: NSNotFound, length: 0))
+        try await harness.settle { harness.editor.font?.pointSize == 20 }
+        #expect(harness.model.draft == "候補")
+        #expect(!harness.editor.hasMarkedText())
         await harness.model.disconnect()
     }
 
@@ -230,13 +288,13 @@ struct ComposerAcceptanceTests {
 private struct ComposerHarness {
     let model: ChatViewModel
     let window: NSWindow
-    let host: NSHostingController<ComposerView>
+    let host: NSHostingController<AnyView>
     let editor: ComposerTextView
 
     static func make() async throws -> ComposerHarness {
         let model = ChatViewModel(service: MockDotService(), isDemo: true)
         await model.connect()
-        let host = NSHostingController(rootView: ComposerView(model: model))
+        let host = NSHostingController(rootView: AnyView(ComposerView(model: model).environment(\.chatBodyFontSize, 14)))
         let window = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 650, height: 220),
                               styleMask: [.titled, .closable], backing: .buffered, defer: false)
         window.isReleasedWhenClosed = false

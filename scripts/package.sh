@@ -11,6 +11,8 @@ if [[ ! -d "${source_app}" ]]; then
   exit 1
 fi
 
+./scripts/verify-icon.sh "${source_app}"
+
 version="$(/usr/libexec/PlistBuddy -c 'Print :CFBundleShortVersionString' "${source_app}/Contents/Info.plist")"
 if [[ ! "${version}" =~ ^[0-9]+\.[0-9]+\.[0-9]+([.-][A-Za-z0-9.-]+)?$ ]]; then
   printf 'Unexpected app version: %s\n' "${version}" >&2
@@ -27,6 +29,10 @@ ditto "${source_app}" "${staging_dir}/dotChat.app"
 # integrity protection; it is not Developer ID signing or notarization.
 codesign --force --deep --sign - --timestamp=none "${staging_dir}/dotChat.app"
 codesign --verify --deep --strict "${staging_dir}/dotChat.app"
+
+# Incremental builds can retain the original app directory timestamp across
+# releases. Give the Dock a new modification date when the archive is installed.
+touch "${staging_dir}/dotChat.app"
 
 archive_name="dotChat-${version}-macOS-arm64.zip"
 archive_path="${output_dir}/${archive_name}"

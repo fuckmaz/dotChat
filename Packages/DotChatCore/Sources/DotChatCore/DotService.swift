@@ -6,6 +6,7 @@ public enum ConnectionStatus: String, Codable, Sendable {
 
 public enum DotEvent: Sendable {
     case message(Message)
+    case messageChanged(String)
     case connection(ConnectionStatus)
     case working(Bool)
     case activity(DotActivity?)

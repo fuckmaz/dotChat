@@ -33,12 +33,36 @@ public actor ConversationCache {
         return ConversationCache(modelContainer: container)
     }
 
+    // A separate row avoids encoding every downloaded message for each
+    // typing pause. The prefix cannot collide with a base64 conversation key.
+    private struct Draft: Codable {
+        let text: String
+        let attachments: [PendingAttachment]
+    }
+
+    private func record(_ key: String) throws -> ConversationRecord? {
+        try modelContext.fetch(FetchDescriptor<ConversationRecord>(predicate: #Predicate { $0.key == key })).first
+    }
+
+    public func saveDraft(_ snapshot: ConversationSnapshot) throws {
+        let key = snapshot.session.conversationKey.storageKey
+        guard try record(key) != nil else { return try save(snapshot) }
+        let draft = Draft(text: snapshot.draft, attachments: snapshot.draftAttachments)
+        try store(JSONEncoder().encode(draft), key: "draft:" + key)
+        try modelContext.save()
+    }
+
     public func load(for key: ConversationKey) throws -> ConversationSnapshot? {
         let storageKey = key.storageKey
         let descriptor = FetchDescriptor<ConversationRecord>(predicate: #Predicate { $0.key == storageKey })
         guard let record = try modelContext.fetch(descriptor).first else { return nil }
         var snapshot = try JSONDecoder().decode(ConversationSnapshot.self, from: record.snapshot)
         guard snapshot.session.conversationKey == key else { throw DotChatError.accountChanged }
+        if let row = try self.record("draft:" + storageKey) {
+            let draft = try JSONDecoder().decode(Draft.self, from: row.snapshot)
+            snapshot.draft = draft.text
+            snapshot.draftAttachments = draft.attachments
+        }
         // A crash cannot tell us whether the server accepted an in-flight publication.
         for index in snapshot.pendingSends.indices where snapshot.pendingSends[index].delivery == .sending {
             snapshot.pendingSends[index].delivery = .uncertain
@@ -48,19 +72,24 @@ public actor ConversationCache {
 
     public func save(_ snapshot: ConversationSnapshot) throws {
         let key = snapshot.session.conversationKey.storageKey
-        let encoded = try JSONEncoder().encode(snapshot)
+        try store(JSONEncoder().encode(snapshot), key: key)
+        if let draft = try record("draft:" + key) { modelContext.delete(draft) }
+        try modelContext.save()
+    }
+
+    private func store(_ encoded: Data, key: String) throws {
         let descriptor = FetchDescriptor<ConversationRecord>(predicate: #Predicate { $0.key == key })
         if let record = try modelContext.fetch(descriptor).first {
             record.snapshot = encoded; record.updatedAt = .now
         } else {
             modelContext.insert(ConversationRecord(key: key, snapshot: encoded, updatedAt: .now))
         }
-        try modelContext.save()
     }
 
     public func clear(for key: ConversationKey) throws {
         let storageKey = key.storageKey
-        try modelContext.delete(model: ConversationRecord.self, where: #Predicate { $0.key == storageKey })
+        let draftKey = "draft:" + storageKey
+        try modelContext.delete(model: ConversationRecord.self, where: #Predicate { $0.key == storageKey || $0.key == draftKey })
         try modelContext.save()
     }
 

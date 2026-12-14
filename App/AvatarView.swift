@@ -11,12 +11,11 @@ struct AvatarView: View {
 
     var body: some View {
         ZStack {
-            Circle().fill(isDot ? Color.accentColor.opacity(0.12) : Color.secondary.opacity(0.13))
+            Circle().fill(Color.secondary.opacity(0.13))
             if let data, let image = NSImage(data: data) {
                 Image(nsImage: image).resizable().scaledToFit()
-            } else if isDot {
-                Image(systemName: "circle.dotted.circle.fill")
-                    .font(.system(size: size * 0.53, weight: .medium)).foregroundStyle(Color.accentColor)
+            } else if isDot, let icon = DotChatIcon.image {
+                Image(nsImage: icon).resizable().scaledToFit().scaleEffect(1.25)
             } else {
                 Text(initials).font(.system(size: size * 0.34, weight: .semibold)).foregroundStyle(.secondary)
             }

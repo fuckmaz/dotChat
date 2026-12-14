@@ -104,15 +104,53 @@ public struct Message: Codable, Hashable, Sendable, Identifiable {
     public var delivery: DeliveryState
     public var deliveryError: String?
     public var deletedAt: Date?
+    /// One emoji per room participant, keyed by their account-user identifier.
+    public var reactions: [String: String]
     public init(id: String, senderID: String, role: MessageRole, text: String,
                 attachments: [AttachmentReference] = [], createdAt: Date = .now,
                 updatedAt: Date? = nil, requestID: UUID? = nil, delivery: DeliveryState = .sent,
-                deliveryError: String? = nil, deletedAt: Date? = nil) {
+                deliveryError: String? = nil, deletedAt: Date? = nil, reactions: [String: String] = [:]) {
         self.id = id; self.senderID = senderID; self.role = role; self.text = text
         self.attachments = attachments; self.createdAt = createdAt; self.updatedAt = updatedAt ?? createdAt
         self.requestID = requestID; self.delivery = delivery; self.deliveryError = deliveryError
         self.deletedAt = deletedAt
+        self.reactions = reactions
     }
+
+    private enum CodingKeys: String, CodingKey {
+        case id, senderID, role, text, attachments, createdAt, updatedAt, requestID
+        case delivery, deliveryError, deletedAt, reactions
+    }
+
+    public init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        let createdAt = try c.decode(Date.self, forKey: .createdAt)
+        self.init(id: try c.decode(String.self, forKey: .id),
+                  senderID: try c.decode(String.self, forKey: .senderID),
+                  role: try c.decode(MessageRole.self, forKey: .role),
+                  text: try c.decode(String.self, forKey: .text),
+                  attachments: try c.decode([AttachmentReference].self, forKey: .attachments),
+                  createdAt: createdAt, updatedAt: try c.decode(Date.self, forKey: .updatedAt),
+                  requestID: try c.decodeIfPresent(UUID.self, forKey: .requestID),
+                  delivery: try c.decode(DeliveryState.self, forKey: .delivery),
+                  deliveryError: try c.decodeIfPresent(String.self, forKey: .deliveryError),
+                  deletedAt: try c.decodeIfPresent(Date.self, forKey: .deletedAt),
+                  reactions: try c.decodeIfPresent([String: String].self, forKey: .reactions) ?? [:])
+    }
+
+    public var reactionSummaries: [MessageReactionSummary] {
+        let grouped = Dictionary(grouping: reactions.filter { !$0.value.isEmpty }, by: \.value)
+        return grouped.map { emoji, entries in
+            MessageReactionSummary(emoji: emoji, participantIDs: entries.map(\.key).sorted())
+        }.sorted { $0.emoji < $1.emoji }
+    }
+}
+
+public struct MessageReactionSummary: Hashable, Sendable, Identifiable {
+    public var emoji: String
+    public var participantIDs: [String]
+    public var id: String { emoji }
+    public var count: Int { participantIDs.count }
 }
 
 public struct MessagePage: Codable, Sendable {
@@ -160,6 +198,10 @@ public struct ConversationSnapshot: Codable, Sendable {
     public var draft: String
     public var draftAttachments: [PendingAttachment]
     public var pendingSends: [PendingSend]
+    // Optional for snapshots written before 0.1.16. Live events are not
+    // proof that all earlier pages have been fetched.
+    public var syncedThroughID: String?
+    public var bookmarks: [String: Message]?
     public init(session: DotSession, messages: [Message] = [], olderCursor: String? = nil,
                 draft: String = "", draftAttachments: [PendingAttachment] = [], pendingSends: [PendingSend] = []) {
         self.session = session; self.messages = messages; self.olderCursor = olderCursor

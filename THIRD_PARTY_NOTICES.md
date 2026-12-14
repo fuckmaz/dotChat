@@ -6,7 +6,7 @@ Original dotChat source and artwork are licensed under MIT.
 
 The app icon embeds OpenAI's default white cloud-and-eyes Dot avatar, at the
 user's request for this private development build. The unmodified source is
-`App/Resources/dotChatIcon.icon/Assets/DefaultDot.png`, extracted from the installed
+`App/Resources/dotChatMonochrome.icon/Assets/DefaultDot.png`, extracted from the installed
 ChatGPT app version 26.1204.51411 resource `snow-blossie.8e3ecdb39a.png`.
 This OpenAI artwork is not covered by dotChat's MIT license. The bundled
 `App/Resources/ThirdParty/DefaultDot-NOTICE.txt` records the same attribution.
@@ -30,7 +30,7 @@ The Swift Dot transport implementation is adapted from
 [OpenAI Codex](https://github.com/openai/codex), Copyright 2025 OpenAI, under
 Apache License 2.0, at revision
 `a54d700dd8b59490c037d65884ffe90d2d7b7574`. The adaptation translates the Dot room,
-message, live-event, attachment, and app-server authentication behavior to Swift
+message, reaction, live-event, attachment, and app-server authentication behavior to Swift
 and adds dotChat's native application interfaces and local persistence. Ephemeral
 progress lease, revision, and reply-boundary behavior follows `tui/src/dot/typing.rs`.
 
