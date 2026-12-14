@@ -80,12 +80,41 @@ private struct CodeBlockView: View {
     let code: String
     let language: String?
     @State private var copyRequest: UUID?
+    @State private var wraps = true
+    @State private var saveError: String?
+    @Environment(\.colorScheme) private var scheme
+    @Environment(\.findPhrase) private var query
+
+    private var content: some View {
+        let visible = code.hasSuffix("\n") ? String(code.dropLast()) : code
+        let rich = CodeSyntax.highlight(visible, dark: scheme == .dark)
+        return SwiftUI.Text(FindHighlight.apply(rich, query: query))
+            .font(.system(size: max(12, fontSize - 1), design: .monospaced))
+            .textSelection(.enabled).padding(12)
+    }
+
+    private func save() {
+        let panel = NSSavePanel()
+        panel.nameFieldStringValue = CodeSyntax.filename(language)
+        panel.begin { response in
+            guard response == .OK, let url = panel.url else { return }
+            do { try CodeSyntax.write(code, to: url) }
+            catch { saveError = error.localizedDescription }
+        }
+    }
+
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
             HStack {
                 SwiftUI.Text(language?.isEmpty == false ? language! : "Code")
-                    .font(.caption.weight(.medium)).foregroundStyle(.secondary)
-                Spacer()
+                    .font(.caption.weight(.medium)).foregroundStyle(.secondary).lineLimit(1)
+                Spacer(minLength: 3)
+                Toggle(isOn: $wraps) {
+                    Label("Wrap Lines", systemImage: "return")
+                }.toggleStyle(.button).labelStyle(.iconOnly).controlSize(.small)
+                 .help("Wrap lines").accessibilityLabel("Wrap lines")
+                Button("Save as File…", systemImage: "square.and.arrow.down", action: save)
+                    .labelStyle(.iconOnly).buttonStyle(.plain).help("Save as File…")
                 Button {
                     NSPasteboard.general.clearContents()
                     copyRequest = NSPasteboard.general.setString(code, forType: .string) ? UUID() : nil
@@ -101,12 +130,15 @@ private struct CodeBlockView: View {
                     .onChange(of: code) { copyRequest = nil }
             }.padding(.horizontal, 12).padding(.vertical, 8)
             Divider()
-            ScrollView(.horizontal) {
-                FindText(code.trimmingCharacters(in: .newlines))
-                    .font(.system(size: max(12, fontSize - 1), design: .monospaced)).textSelection(.enabled)
-                    .padding(12)
+            if wraps {
+                content.frame(maxWidth: .infinity, alignment: .leading).fixedSize(horizontal: false, vertical: true)
+            } else {
+                ScrollView(.horizontal) { content.fixedSize() }
             }
         }
+        .alert("Couldn’t save code", isPresented: Binding(get: { saveError != nil }, set: { if !$0 { saveError = nil } })) {
+            Button("OK") { saveError = nil }
+        } message: { SwiftUI.Text(saveError ?? "") }
         .background(.primary.opacity(0.045), in: RoundedRectangle(cornerRadius: 10))
         .overlay(RoundedRectangle(cornerRadius: 10).stroke(.primary.opacity(0.07)))
     }

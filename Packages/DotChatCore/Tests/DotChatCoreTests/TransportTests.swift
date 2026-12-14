@@ -255,3 +255,25 @@ private final class FileDownloadFixture: URLProtocol, @unchecked Sendable {
         _ = try await client.downloadFile(for: oversized)
     }
 }
+
+extension TransportTests {
+    @Test func developerUploadValidatesBeforeHTTPAndSendsOriginalText() async throws {
+        let (service, _, http) = try await connectedService(extra: [
+            .response(path: "/backend-api/messaging/rooms/test-room/files", body: #"{"id":"file-7"}"#)
+        ])
+        let url = FileManager.default.temporaryDirectory.appendingPathComponent("\(UUID()).yaml")
+        defer { try? FileManager.default.removeItem(at: url) }
+        try Data([0, 1, 2]).write(to: url)
+        await #expect(throws: DotChatError.self) { try await service.upload(file: url) { _ in } }
+        #expect(await http.captured().count == 2)
+        let text = "title: hello 🌍\r\n"
+        try Data(text.utf8).write(to: url)
+        let sent = try await service.upload(file: url) { _ in }
+        #expect(sent.mimeType == "text/plain")
+        #expect(sent.name == url.lastPathComponent)
+        let requests = await http.captured()
+        let body = try #require(requests.last?.httpBody)
+        #expect(String(decoding: body, as: UTF8.self).contains("Content-Type: text/plain\r\n\r\n" + text))
+        await service.disconnect()
+    }
+}

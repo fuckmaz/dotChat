@@ -7,10 +7,12 @@ public actor MockDotService: DotService {
         user: UserProfile(id: "demo-user", name: "Alex"),
         dot: DotProfile(id: "demo-dot", displayName: "Orbit", roomID: "demo-room")
     )
+    private let uploads = NSCache<NSString, NSData>()
     private var connected = false
     private var messages: [Message]
     private var continuations: [UUID: AsyncStream<DotEvent>.Continuation] = [:]
     public init() {
+        uploads.totalCostLimit = 64 * 1024 * 1024
         let date = Date.now.addingTimeInterval(-240)
         messages = [
             Message(id: "demo-1", senderID: "demo-user", role: .user,
@@ -39,6 +41,9 @@ public actor MockDotService: DotService {
     }
     public func send(text: String, attachments: [UploadedAttachment], requestID: UUID) async throws -> Message {
         guard connected else { throw DotChatError.notConnected }
+        guard attachments.count <= AttachmentPolicy.maxCount else {
+            throw DotChatError.invalidAttachment("Attach up to ten files to a message.")
+        }
         if let existing = messages.first(where: { $0.requestID == requestID }) { return existing }
         let sent = Message(id: UUID().uuidString, senderID: Self.session.user.id, role: .user,
                            text: text, attachments: attachments.map(\.reference), requestID: requestID)
@@ -57,16 +62,30 @@ public actor MockDotService: DotService {
     }
     public func upload(file: URL, progress: @escaping @Sendable (Double) -> Void) async throws -> UploadedAttachment {
         guard connected else { throw DotChatError.notConnected }
-        let attributes = try FileManager.default.attributesOfItem(atPath: file.path)
-        let count = (attributes[.size] as? NSNumber)?.int64Value ?? 0
-        guard count > 0, count <= 20 * 1024 * 1024 else { throw DotChatError.invalidAttachment("Choose a file up to 20 MiB.") }
+        let (data, name, mime) = try AttachmentPolicy.read(file)
+        let id = UUID().uuidString
+        uploads.setObject(data as NSData, forKey: id as NSString, cost: data.count)
         progress(1)
-        let mime = ["png": "image/png", "jpg": "image/jpeg", "jpeg": "image/jpeg", "pdf": "application/pdf"]
-        return UploadedAttachment(id: UUID().uuidString, name: file.lastPathComponent,
-                                  mimeType: mime[file.pathExtension.lowercased()] ?? "application/octet-stream", byteCount: count)
+        return UploadedAttachment(id: id, name: name, mimeType: mime, byteCount: Int64(data.count))
     }
     public func download(_ attachment: AttachmentReference) async throws -> URL {
-        throw DotChatError.transport("Downloads are unavailable in the preview conversation.")
+        guard connected else { throw DotChatError.notConnected }
+        guard let id = attachment.fileID, let data = uploads.object(forKey: id as NSString) else {
+            throw DotChatError.transport("This file is no longer available in the preview conversation.")
+        }
+        let name = (attachment.name as NSString).lastPathComponent
+        guard !name.isEmpty, name != ".", name != "..", name != "/" else { throw DotChatError.unexpectedResponse }
+        let folder = FileManager.default.temporaryDirectory.appendingPathComponent("dotChat-downloads/\(UUID())")
+        let destination = folder.appendingPathComponent(name)
+        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true, attributes: [.posixPermissions: 0o700])
+        do {
+            try data.write(to: destination, options: .atomic)
+            try FileManager.default.setAttributes([.posixPermissions: 0o600], ofItemAtPath: destination.path)
+            return destination
+        } catch {
+            try? FileManager.default.removeItem(at: folder)
+            throw error
+        }
     }
     public func events() async -> AsyncStream<DotEvent> {
         let id = UUID()

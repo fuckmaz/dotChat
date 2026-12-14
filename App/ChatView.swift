@@ -770,6 +770,10 @@ enum AttachmentIcon: Equatable {
 struct AttachmentCard: View {
     let attachment: AttachmentReference
     @State private var thumbnail: NSImage?
+    @State private var sample: CodeSample?
+    private var isCode: Bool {
+        canDownload && attachment.kind == .file && AttachmentPolicy.isDeveloperFile(attachment.name)
+    }
     @Bindable var model: ChatViewModel
     private var external: Bool { attachment.kind == .thread || attachment.kind == .unsupported }
     private var canDownload: Bool { !external && attachment.fileID != nil }
@@ -789,14 +793,29 @@ struct AttachmentCard: View {
         }
         .task(id: attachment.fileID ?? attachment.id) {
             thumbnail = nil
+            sample = nil
             guard canDownload else { return }
+            if isCode {
+                let result = await model.loadCodeSample(attachment)
+                if !Task.isCancelled { sample = result }
+                return
+            }
             let data = await model.loadThumbnail(attachment)
             guard !Task.isCancelled, let data else { return }
             thumbnail = NSImage(data: data)
         }
     }
 
-    private var label: some View {
+    @ViewBuilder private var label: some View {
+        if isCode {
+            CodePreview(name: attachment.name, byteCount: attachment.byteCount, sample: sample,
+                        opening: model.previewingAttachmentID == attachment.id)
+        } else {
+            standardLabel
+        }
+    }
+
+    private var standardLabel: some View {
         VStack(alignment: .leading, spacing: 8) {
             if let image = thumbnail {
                 Image(nsImage: image).resizable().scaledToFit().frame(maxHeight: 220)

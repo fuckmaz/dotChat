@@ -769,43 +769,63 @@ final class ChatViewModel {
         panel.canChooseDirectories = false
         panel.allowsMultipleSelection = true
         panel.prompt = "Attach"
-        panel.message = "Choose up to 10 images or documents, 20 MiB each."
+        let token = generation
+        panel.message = "Choose up to 10 images, documents or UTF-8 code files, 20 MiB each."
         panel.begin { [weak self] response in
             guard response == .OK else { return }
             let urls = panel.urls
-            Task { @MainActor in await self?.addAttachments(urls) }
+            Task { @MainActor in
+                guard let self, self.generation == token else { return }
+                await self.addAttachments(urls)
+            }
         }
     }
 
     func addAttachments(_ urls: [URL]) async {
         let token = generation
+        guard let key = session?.conversationKey, !access.locked else { return }
         for url in urls {
-            guard generation == token else { return }
-            guard draftAttachments.count < 10 else { notice = "You can attach up to 10 files per message."; break }
+            guard isCurrent(token, key: key), !access.locked else { return }
+            guard draftAttachments.count < AttachmentPolicy.maxCount else {
+                notice = "You can attach up to 10 files per message."
+                break
+            }
             do {
-                let resources = try url.resourceValues(forKeys: [.isRegularFileKey, .fileSizeKey])
-                guard resources.isRegularFile == true else { throw DotChatError.invalidAttachment("Choose a regular file.") }
-                guard let size = resources.fileSize, size > 0, size <= 20 * 1024 * 1024 else {
-                    throw DotChatError.invalidAttachment("Each attachment must be between 1 byte and 20 MiB.")
-                }
-                let allowed = ["png", "jpg", "jpeg", "webp", "gif", "heic", "heif", "pdf", "txt", "md", "csv"]
-                guard allowed.contains(url.pathExtension.lowercased()) else {
-                    throw DotChatError.invalidAttachment("Choose an image, PDF, text, Markdown, or CSV file.")
-                }
                 let id = UUID()
-                let destination = try stagingDirectory(for: id).appendingPathComponent(url.lastPathComponent)
-                let accessed = url.startAccessingSecurityScopedResource()
-                defer { if accessed { url.stopAccessingSecurityScopedResource() } }
-                try FileManager.default.copyItem(at: url, to: destination)
-                try FileManager.default.setAttributes([.posixPermissions: 0o600], ofItemAtPath: destination.path)
-                draftAttachments.append(PendingAttachment(id: id, localURL: destination))
-            } catch { notice = error.localizedDescription }
+                let folder = try stagingDirectory(for: id)
+                let file = try await Task.detached(priority: .userInitiated) {
+                    let accessed = url.startAccessingSecurityScopedResource()
+                    defer { if accessed { url.stopAccessingSecurityScopedResource() } }
+                    do {
+                        let (bytes, name, _) = try AttachmentPolicy.read(url)
+                        let destination = folder.appendingPathComponent(name)
+                        try bytes.write(to: destination, options: .atomic)
+                        try FileManager.default.setAttributes([.posixPermissions: 0o600], ofItemAtPath: destination.path)
+                        return PendingAttachment(id: id, localURL: destination)
+                    } catch {
+                        try? FileManager.default.removeItem(at: folder)
+                        throw error
+                    }
+                }.value
+                guard isCurrent(token, key: key), !access.locked, !Task.isCancelled else {
+                    cleanStagedFiles([file])
+                    return
+                }
+                guard draftAttachments.count < AttachmentPolicy.maxCount else {
+                    cleanStagedFiles([file])
+                    notice = "You can attach up to 10 files per message."
+                    break
+                }
+                draftAttachments.append(file)
+                scheduleSave()
+            } catch {
+                if isCurrent(token, key: key) { notice = error.localizedDescription }
+            }
         }
-        scheduleSave()
     }
 
     func addPastedImage(_ data: Data) {
-        guard !data.isEmpty, draftAttachments.count < 10, data.count <= 20 * 1024 * 1024 else {
+        guard !data.isEmpty, draftAttachments.count < AttachmentPolicy.maxCount, data.count <= AttachmentPolicy.maxBytes else {
             notice = "Choose up to 10 files, 20 MiB each."; return
         }
         do {
@@ -864,6 +884,17 @@ final class ChatViewModel {
             guard isCurrent(token, key: key) else { return }
             try await Self.writeDownload(from: source, to: destination)
         } catch { if isCurrent(token, key: key) { notice = error.localizedDescription } }
+    }
+
+    func loadCodeSample(_ attachment: AttachmentReference) async -> CodeSample? {
+        guard !access.locked, let key = session?.conversationKey, attachment.kind == .file,
+              attachment.fileID != nil, AttachmentPolicy.isDeveloperFile(attachment.name),
+              (attachment.byteCount ?? 0) <= AttachmentPolicy.maxBytes else { return nil }
+        let token = generation, epoch = historyEpoch
+        guard let url = try? await cachedDownload(attachment), !Task.isCancelled else { return nil }
+        let result = await Task.detached(priority: .utility) { CodeSample.read(url) }.value
+        guard isCurrent(token, key: key), historyEpoch == epoch, !access.locked else { return nil }
+        return result
     }
 
     func loadThumbnail(_ attachment: AttachmentReference) async -> Data? {

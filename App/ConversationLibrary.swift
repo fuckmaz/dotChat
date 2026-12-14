@@ -32,6 +32,7 @@ struct ConversationLibrary: View {
     @Environment(\.dismiss) private var dismiss
     @State var query = ""
     @State var sort = Sort.newest
+    @State var gallery = false
 
     static func entries(in messages: [Message], tab: Tab, query: String, sort: Sort) -> [Entry] {
         let term = query.trimmingCharacters(in: .whitespacesAndNewlines)
@@ -67,6 +68,14 @@ struct ConversationLibrary: View {
             HStack {
                 Text(tab.rawValue).font(.headline)
                 Spacer()
+                if tab == .files {
+                    Picker("File layout", selection: $gallery) {
+                        Label("List", systemImage: "list.bullet").tag(false)
+                        Label("Gallery", systemImage: "square.grid.2x2").tag(true)
+                    }
+                    .labelsHidden().labelStyle(.iconOnly).pickerStyle(.segmented).fixedSize()
+                    .accessibilityLabel("File layout")
+                }
                 Button("Done") { dismiss() }.keyboardShortcut(.cancelAction)
             }
             HStack {
@@ -89,6 +98,27 @@ struct ConversationLibrary: View {
                         description: Text(tab == .saved ? "Use Save Message in a message’s context menu."
                             : "Files from messages loaded in this chat appear here."))
                 }
+            } else if tab == .files && gallery {
+                ScrollView {
+                    LazyVGrid(columns: [GridItem(.adaptive(minimum: 165), spacing: 12, alignment: .top)], spacing: 16) {
+                        ForEach(entries) { entry in
+                            if let file = entry.file {
+                                VStack(alignment: .leading, spacing: 6) {
+                                    AttachmentCard(attachment: file, model: model)
+                                    HStack {
+                                        Text(entry.message.createdAt, format: .dateTime.month().day())
+                                            .font(.caption).foregroundStyle(.secondary)
+                                        Spacer()
+                                        Button("Show in Chat") { model.jumpToMessage(entry.message.id) }
+                                            .controlSize(.small)
+                                            .accessibilityLabel("Show " + file.name + " in Chat")
+                                    }
+                                }
+                            }
+                        }
+                    }.padding(3)
+                }
+                .environment(\.findPhrase, query.trimmingCharacters(in: .whitespacesAndNewlines))
             } else {
                 List(entries) { entry in
                     let message = entry.message
@@ -119,7 +149,7 @@ struct ConversationLibrary: View {
             }
         }
         .padding(18)
-        .frame(width: 520, height: 390)
+        .frame(minWidth: 380, idealWidth: 520, maxWidth: 760, minHeight: 340, idealHeight: 420, maxHeight: 700)
     }
 }
 

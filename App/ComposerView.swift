@@ -101,7 +101,7 @@ struct ComposerView: View {
                 }
                 .chatGlassButton().buttonBorderShape(.circle).controlSize(.large)
                 .frame(width: 44, height: 44)
-                .disabled(model.session == nil || model.draftAttachments.count >= 10)
+                .disabled(model.session == nil || model.draftAttachments.count >= AttachmentPolicy.maxCount)
                 .help("Attach an image or document").accessibilityLabel("Add attachment")
 
                 editor
@@ -144,23 +144,30 @@ struct ComposerView: View {
                 ScrollView(.horizontal) {
                     HStack(spacing: 7) {
                         ForEach(model.draftAttachments) { attachment in
-                            HStack(spacing: 7) {
+                            let code = AttachmentPolicy.isDeveloperFile(attachment.name)
+                            HStack(alignment: code ? .top : .center, spacing: 7) {
                                 Button { model.previewDraft(attachment.id) } label: {
-                                    HStack(spacing: 6) {
-                                        Image(systemName: "eye").foregroundStyle(.secondary)
-                                        Text(attachment.name).lineLimit(1).truncationMode(.middle).frame(maxWidth: 156)
-                                    }.contentShape(Rectangle())
+                                    if code {
+                                        DraftCodePreview(file: attachment)
+                                    } else {
+                                        HStack(spacing: 6) {
+                                            Image(systemName: "eye").foregroundStyle(.secondary)
+                                            Text(attachment.name).lineLimit(1).truncationMode(.middle).frame(maxWidth: 156)
+                                        }.contentShape(Rectangle())
+                                    }
                                 }
                                 .buttonStyle(.plain).help("Quick Look " + attachment.name)
                                 .accessibilityLabel("Preview " + attachment.name)
                                 Button { model.removeAttachment(attachment.id) } label: {
                                     Image(systemName: "xmark.circle.fill").foregroundStyle(.secondary)
+                                        .frame(width: 16, height: code ? 31 : 16)
                                 }.buttonStyle(.plain).help("Remove \(attachment.name)")
                                     .accessibilityLabel("Remove \(attachment.name)")
                             }
                             .foregroundStyle(colorScheme == .dark ? Color.white : Color.black)
-                            .font(.caption).padding(.horizontal, 10).padding(.vertical, 8)
-                            .background(.primary.opacity(0.05), in: RoundedRectangle(cornerRadius: 8))
+                            .font(.caption).padding(.horizontal, code ? 0 : 10).padding(.vertical, code ? 0 : 8)
+                            .background(.primary.opacity(code ? 0 : 0.05), in: RoundedRectangle(cornerRadius: 8))
+                            .containerRelativeFrame(code ? .horizontal : []) { width, _ in min(width, 420) }
                         }
                     }
                 }.scrollIndicators(.hidden)

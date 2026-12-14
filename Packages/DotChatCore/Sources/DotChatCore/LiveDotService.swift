@@ -1,6 +1,5 @@
 import Foundation
 import Synchronization
-import UniformTypeIdentifiers
 
 protocol DotHTTPClient: Sendable {
     func data(for request: URLRequest) async throws -> (Data, HTTPURLResponse)
@@ -249,7 +248,7 @@ public actor LiveDotService: DotService {
         guard !text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty || !attachments.isEmpty else {
             throw DotChatError.invalidAttachment("Write a message or attach a file first.")
         }
-        guard attachments.count <= 10, attachments.allSatisfy({ DotURLPolicy.validID($0.id) }) else {
+        guard attachments.count <= AttachmentPolicy.maxCount, attachments.allSatisfy({ DotURLPolicy.validID($0.id) }) else {
             throw DotChatError.invalidAttachment("Attach up to ten files to a message.")
         }
         let body = try JSONEncoder().encode(WireSend(text: text, files: attachments, requestID: requestID))
@@ -283,7 +282,7 @@ public actor LiveDotService: DotService {
         guard let context else { throw DotChatError.notConnected }
         let active = generation
         let (bytes, name, mime) = try await Task.detached(priority: .userInitiated) {
-            try Self.attachmentBytes(file)
+            try AttachmentPolicy.read(file)
         }.value
         guard generation == active else { throw CancellationError() }
         progress(0)
@@ -297,27 +296,6 @@ public actor LiveDotService: DotService {
         guard let id = value["id"].string, DotURLPolicy.validID(id) else { throw DotChatError.unexpectedResponse }
         progress(1)
         return UploadedAttachment(id: id, name: name, mimeType: mime, byteCount: Int64(bytes.count))
-    }
-    static func attachmentBytes(_ file: URL) throws -> (Data, String, String) {
-        guard file.isFileURL else { throw DotChatError.invalidAttachment("Choose a local file.") }
-        let attributes = try file.resourceValues(forKeys: [.isRegularFileKey, .fileSizeKey])
-        guard attributes.isRegularFile == true else { throw DotChatError.invalidAttachment("Choose a regular file.") }
-        guard let size = attributes.fileSize, size > 0, size <= 20 * 1024 * 1024 else {
-            throw DotChatError.invalidAttachment("Files must be nonempty and no larger than 20 MiB.")
-        }
-        let name = file.lastPathComponent
-        guard name.count <= 128, !name.unicodeScalars.contains(where: { CharacterSet.controlCharacters.contains($0) }) else {
-            throw DotChatError.invalidAttachment("Choose a file with a shorter, valid filename.")
-        }
-        let types = ["png": "image/png", "jpg": "image/jpeg", "jpeg": "image/jpeg", "webp": "image/webp", "gif": "image/gif",
-                     "heic": "image/heic", "heif": "image/heif", "pdf": "application/pdf", "txt": "text/plain",
-                     "md": "text/markdown", "csv": "text/csv"]
-        guard let mime = types[file.pathExtension.lowercased()] else {
-            throw DotChatError.invalidAttachment("Choose an image, PDF, text, Markdown, or CSV file.")
-        }
-        let bytes = try Data(contentsOf: file, options: .mappedIfSafe)
-        guard !bytes.isEmpty, bytes.count <= 20 * 1024 * 1024 else { throw DotChatError.invalidAttachment("The file changed or exceeds 20 MiB.") }
-        return (bytes, name, mime)
     }
     public func download(_ attachment: AttachmentReference) async throws -> URL {
         guard let context else { throw DotChatError.notConnected }

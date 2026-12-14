@@ -1,0 +1,121 @@
+import AppKit
+import DotChatCore
+import SwiftUI
+import Testing
+@testable import dotChat
+
+@Suite(.serialized) @MainActor
+struct DeveloperFileTests {
+    @Test func stagingPreservesValidFilesAndRejectsBinaryText() async throws {
+        let model = ChatViewModel(service: MockDotService(), isDemo: true)
+        await model.start()
+        let root = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        try FileManager.default.createDirectory(at: root, withIntermediateDirectories: false)
+        defer { try? FileManager.default.removeItem(at: root) }
+        let source = root.appendingPathComponent("Retry.swift")
+        let invalid = root.appendingPathComponent("Binary.txt")
+        let bytes = Data("func test() {\n    let x = 1\n    print(x)\n}\n".utf8)
+        try bytes.write(to: source)
+        try Data([0, 1, 2]).write(to: invalid)
+        await model.addAttachments([source, invalid])
+        #expect(model.draftAttachments.map(\.name) == ["Retry.swift"])
+        let file = try #require(model.draftAttachments.first)
+        #expect(try Data(contentsOf: file.localURL) == bytes)
+        #expect(model.notice?.contains("UTF-8") == true)
+        model.previewDraft(file.id)
+        #expect(model.previewURL == file.localURL)
+        model.removeAttachment(file.id)
+        #expect(!FileManager.default.fileExists(atPath: file.localURL.path))
+        await model.disconnect()
+    }
+}
+
+extension DeveloperFileTests {
+    @Test func previewUsesThreeLinesAndBoundsLongInput() throws {
+        let url = FileManager.default.temporaryDirectory.appendingPathComponent("\(UUID()).swift")
+        defer { try? FileManager.default.removeItem(at: url) }
+        let source = "func retry() {\r\n  let x = 1\r\n  print(x)\r\n}\n"
+        try Data(source.utf8).write(to: url)
+        let sample = try #require(CodeSample.read(url))
+        #expect(sample.lines == ["func retry() {", "  let x = 1", "  print(x)"])
+        #expect(sample.byteCount == Int64(source.utf8.count))
+        try Data(repeating: 65, count: 100_000).write(to: url)
+        let long = try #require(CodeSample.read(url))
+        #expect(long.lines.first!.count < 200)
+        try (Data(repeating: 65, count: 8191) + Data("🌕".utf8)).write(to: url)
+        #expect(CodeSample.read(url)?.byteCount == 8195)
+        try Data([0, 0xff]).write(to: url)
+        #expect(CodeSample.read(url) == nil)
+        for width in [190.0, 250.0, 400.0] {
+            let card = CodePreview(name: "An overly long name for a source code file.swift",
+                                   byteCount: sample.byteCount, sample: sample, opening: false)
+            let renderer = ImageRenderer(content: card)
+            renderer.proposedSize = ProposedViewSize(width: width, height: nil)
+            let image = try #require(renderer.nsImage)
+            #expect(image.size.width <= width)
+            #expect((70...120).contains(image.size.height))
+        }
+    }
+
+    @Test func syntaxAndSavePreserveUnicodeAndWhitespace() throws {
+        let code = "\nlet café = \"🌕\" // hello\n  return 42\n\n"
+        let highlighted = CodeSyntax.highlight(code, dark: false)
+        #expect(highlighted.runs.count > 5)
+        #expect(String(highlighted.characters) == code)
+        let url = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        defer { try? FileManager.default.removeItem(at: url) }
+        try CodeSyntax.write(code, to: url)
+        #expect(try Data(contentsOf: url) == Data(code.utf8))
+        #expect(CodeSyntax.filename("python") == "Code.py")
+        #expect(CodeSyntax.filename("../../bad") == "Code.txt")
+    }
+}
+
+extension DeveloperFileTests {
+    @Test func sentSourceOpensAfterStagedCopyIsRemoved() async throws {
+        let model = ChatViewModel(service: MockDotService(), isDemo: true)
+        await model.start()
+        let url = FileManager.default.temporaryDirectory.appendingPathComponent("\(UUID()).json")
+        defer { try? FileManager.default.removeItem(at: url) }
+        let bytes = Data("{\n  \"enabled\": true\n}\n".utf8)
+        try bytes.write(to: url)
+        await model.addAttachments([url])
+        let staged = try #require(model.draftAttachments.first)
+        model.send()
+        for _ in 0..<100 where model.isSending { try await Task.sleep(for: .milliseconds(20)) }
+        let rows = ConversationLibrary.entries(in: model.messages, tab: .files, query: "json", sort: .newest)
+        let file = try #require(rows.first?.file)
+        #expect(!FileManager.default.fileExists(atPath: staged.localURL.path))
+        let sample = await model.loadCodeSample(file)
+        #expect(sample?.lines == ["{", "  \"enabled\": true", "}"])
+        await model.preview(file)
+        let preview = try #require(model.previewURL)
+        #expect(try Data(contentsOf: preview) == bytes)
+        await model.disconnect()
+        #expect(!FileManager.default.fileExists(atPath: preview.path))
+    }
+}
+
+extension DeveloperFileTests {
+    @Test func tenFileLimitAndNarrowWrapping() async throws {
+        let model = ChatViewModel(service: MockDotService(), isDemo: true)
+        await model.start()
+        let url = FileManager.default.temporaryDirectory.appendingPathComponent("\(UUID()).log")
+        defer { try? FileManager.default.removeItem(at: url) }
+        try Data("INFO Ready\n".utf8).write(to: url)
+        await model.addAttachments(Array(repeating: url, count: 11))
+        #expect(model.draftAttachments.count == 10)
+        #expect(model.notice?.contains("10") == true)
+        for file in model.draftAttachments { model.removeAttachment(file.id) }
+        await model.disconnect()
+
+        let code = String(repeating: "let café = 1234567 ", count: 12)
+        let fence = String(repeating: "\u{60}", count: 3)
+        let view = MarkdownMessageView(source: "\(fence)swift\n\(code)\n\(fence)")
+        let renderer = ImageRenderer(content: view)
+        renderer.proposedSize = ProposedViewSize(width: 230, height: nil)
+        let image = try #require(renderer.nsImage)
+        #expect(image.size.width <= 230)
+        #expect(image.size.height > 100)
+    }
+}
