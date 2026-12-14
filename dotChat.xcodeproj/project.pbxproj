@@ -40,6 +40,7 @@
 		CCB1563BA7855E7E3546D854 /* GitHubUpdates.swift in Sources */ = {isa = PBXBuildFile; fileRef = 26D22304B45DC4C5D18B259B /* GitHubUpdates.swift */; };
 		CCCFD5C695CFD169A5F151C7 /* ChatViewModelTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 092C618A8FB69FB85D731AB5 /* ChatViewModelTests.swift */; };
 		D29465E5C24EE1305176706D /* Codex-LICENSE.txt in Resources */ = {isa = PBXBuildFile; fileRef = 0038666617E3B94DC13B9B04 /* Codex-LICENSE.txt */; };
+		DCFB70394399B187BA78C904 /* WorkflowTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 3BEE9FA1EA2F3CC1B737026C /* WorkflowTests.swift */; };
 		E666B87D56FC2DF64389D033 /* update-public-key.txt in Resources */ = {isa = PBXBuildFile; fileRef = BD1312AC57A8201677EBB7B4 /* update-public-key.txt */; };
 		F028120399E04681499B9A07 /* dotChatMonochrome.icon in Resources */ = {isa = PBXBuildFile; fileRef = C0BB70321E86E717A9B88CC9 /* dotChatMonochrome.icon */; };
 		F49901270F775F36D2654A28 /* UpdateTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = BEEAA79340E0E6EA62B201F4 /* UpdateTests.swift */; };
@@ -70,6 +71,7 @@
 		26D22304B45DC4C5D18B259B /* GitHubUpdates.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = GitHubUpdates.swift; sourceTree = "<group>"; };
 		2ED96252055A9F495E496C33 /* DailyUseTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DailyUseTests.swift; sourceTree = "<group>"; };
 		325629CFAEAED155AADB52ED /* ChatViewModel.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ChatViewModel.swift; sourceTree = "<group>"; };
+		3BEE9FA1EA2F3CC1B737026C /* WorkflowTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WorkflowTests.swift; sourceTree = "<group>"; };
 		3FC83E691AFFD7B4E03128AA /* MarkdownMessageView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MarkdownMessageView.swift; sourceTree = "<group>"; };
 		4C89B7A1127A6B9FABE2C36F /* dotChat.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = dotChat.app; sourceTree = BUILT_PRODUCTS_DIR; };
 		4D9C45E2C008F73A93881A9A /* DotChatCore */ = {isa = PBXFileReference; lastKnownFileType = folder; name = DotChatCore; path = Packages/DotChatCore; sourceTree = SOURCE_ROOT; };
@@ -161,6 +163,7 @@
 				80117F736E34C96E49267E26 /* ReliabilityTests.swift */,
 				A9BB024EC430A85CED069A08 /* TranscriptScrollTests.swift */,
 				BEEAA79340E0E6EA62B201F4 /* UpdateTests.swift */,
+				3BEE9FA1EA2F3CC1B737026C /* WorkflowTests.swift */,
 			);
 			path = AppTests;
 			sourceTree = "<group>";
@@ -353,6 +356,7 @@
 				06E119E19CFE4B8C68482735 /* ReliabilityTests.swift in Sources */,
 				0533A35BFAB80BC0B30E7DB1 /* TranscriptScrollTests.swift in Sources */,
 				F49901270F775F36D2654A28 /* UpdateTests.swift in Sources */,
+				DCFB70394399B187BA78C904 /* WorkflowTests.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};

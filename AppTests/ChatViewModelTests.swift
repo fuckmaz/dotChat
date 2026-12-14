@@ -652,7 +652,7 @@ private actor OfflineIdentityService: DotService {
             func height(_ reactions: [String: String]) -> CGFloat {
                 var copy = message
                 copy.reactions = reactions
-                let row = MessageRow(message: copy, isSearchResult: false, onQuote: {},
+                let row = MessageRow(message: copy, isSearchResult: false,
                                      startsGroup: header, model: model).frame(width: 512)
                 return NSHostingView(rootView: row).fittingSize.height
             }
@@ -692,7 +692,9 @@ private actor OfflineIdentityService: DotService {
     defer { defaults.removePersistentDomain(forName: suite) }
     let file = AttachmentReference(id: "file", fileID: "file", name: "Meeting notes.pdf", mimeType: "application/pdf")
     let message = Message(id: "example", senderID: "demo-dot", role: .assistant, text: "Notes for tomorrow.", attachments: [file])
-    model.snapshot?.messages = [message]
+    var answer = Message(id: "answer", senderID: "demo-user", role: .user, text: "I’ll read them tonight.")
+    answer.reply = ReplyReference(parent: message)
+    model.snapshot?.messages = [message, answer]
     model.snapshot?.bookmarks = [message.id: message]
 
     func capture(_ view: some View, _ name: String, dark: Bool) async throws {
@@ -724,7 +726,7 @@ private actor OfflineIdentityService: DotService {
         try await capture(ConversationLibrary(tab: .files, model: model, query: "notes", sort: .name), "files-find", dark: dark)
         try await capture(ConversationLibrary(tab: .saved, model: model), "saved", dark: dark)
         try await capture(ConversationLibrary(tab: .files, model: model), "files", dark: dark)
-        try await capture(QuoteExcerptView(excerpt: message.text, onQuote: { _ in }), "quote", dark: dark)
+        try await capture(ReplyThreadView(parentID: message.id, model: model), "replies", dark: dark)
     }
     await model.disconnect()
 }
@@ -792,7 +794,7 @@ private actor OfflineIdentityService: DotService {
     let examples = Array(model.messages.suffix(2))
     #expect(examples.count == 2)
     func row(_ message: Message, hovering: Bool) -> some View {
-        MessageRow(message: message, isSearchResult: false, onQuote: {},
+        MessageRow(message: message, isSearchResult: false,
                    startsGroup: true, model: model, hovering: hovering)
     }
     for message in examples {
@@ -823,4 +825,19 @@ private actor OfflineIdentityService: DotService {
         try writeSnapshot(host, window: window, filename: dark ? "hover-dark.png" : "hover-light.png")
     }
     await model.disconnect()
+}
+
+@Test @MainActor func renderFoldedReplies() async throws {
+    for width: CGFloat in [400, 700] {
+        try await renderChatSnapshot(dark: width == 400, width: width, height: 520,
+                                     filename: "replies-\(Int(width)).png") { model in
+            let parent = Message(id: "original", senderID: "demo-dot", role: .assistant,
+                                 text: "How do you handle retries?")
+            var answer = Message(id: "reply", senderID: "demo-user", role: .user, text: "I cap the delay at 30 seconds.")
+            answer.reply = ReplyReference(parent: parent)
+            model.snapshot?.messages = [parent, answer]
+            model.startReply(parent)
+            model.draft = "Here’s the retry logic."
+        }
+    }
 }

@@ -8,7 +8,7 @@ public enum MessageReconciler {
             if let previous = byID[message.id],
                previous.updatedAt > message.updatedAt ||
                (previous.updatedAt == message.updatedAt && previous.deletedAt != nil && message.deletedAt == nil) { continue }
-            byID[message.id] = message
+            byID[message.id] = message.restoringReply(byID[message.id]?.reply)
         }
         // Filter optimistic copies once, even when merging many history pages.
         let confirmed = Set(byID.values.compactMap { $0.delivery == .sent && $0.role == .user ? $0.requestID : nil })
@@ -22,7 +22,14 @@ public enum MessageReconciler {
         }
     }
 
-    public static func apply(_ incoming: [Message], to snapshot: inout ConversationSnapshot) {
+    public static func apply(_ updates: [Message], to snapshot: inout ConversationSnapshot) {
+        // The acknowledgment can arrive over the event stream, from send, or during retry.
+        // Subsequent refreshes match by server message ID in merge.
+        let incoming = updates.map { message in
+            guard message.role == .user else { return message }
+            let pending = snapshot.pendingSends.first { $0.id == message.requestID }
+            return message.restoringReply(pending?.reply ?? snapshot.bookmarks?[message.id]?.reply)
+        }
         if incoming.count == 1, let message = incoming.first, message.delivery == .sent,
            let last = snapshot.messages.last, last.createdAt < message.createdAt,
            !snapshot.messages.contains(where: { $0.id == message.id }) {

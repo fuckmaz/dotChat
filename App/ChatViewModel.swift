@@ -16,12 +16,14 @@ final class ChatViewModel {
                 showingPrompts = false
             }
             visibleCache = nil
+            replyCache = nil
             resultCache = nil
             if let unread = firstUnreadID, snapshot?.messages.contains(where: { $0.id == unread && $0.deletedAt == nil }) != true {
                 markRead()
             }
         }
     }
+    @ObservationIgnored private var replyCache: [String: [Message]]?
     @ObservationIgnored private var visibleCache: [Message]?
     @ObservationIgnored private var resultCache: [String]?
     @ObservationIgnored private var historyEpoch = UUID()
@@ -60,6 +62,8 @@ final class ChatViewModel {
     private(set) var firstUnreadID: String?
     private(set) var lastSynced: Date?
     var messageJump: MessageJump?
+    var presentedThread: Message?
+    var replyTarget: ReplyReference? { snapshot?.draftReply }
     private(set) var previewingAttachmentID: String?
     @ObservationIgnored private var downloadTasks: [String: Task<URL, Error>] = [:]
     @ObservationIgnored private var downloadedFiles: [String: URL] = [:]
@@ -181,6 +185,7 @@ final class ChatViewModel {
     func jumpToMessage(_ id: String) {
         guard messages.contains(where: { $0.id == id }) else { return }
         if firstUnreadID == id { markRead() }
+        presentedThread = nil
         libraryTab = nil
         if showingSearch { closeSearch(restorePosition: false) }
         messageJump = MessageJump(id: id)
@@ -230,6 +235,7 @@ final class ChatViewModel {
         access.lock()
         if QLPreviewPanel.sharedPreviewPanelExists() { QLPreviewPanel.shared()?.orderOut(nil) }
         showingPrompts = false
+        presentedThread = nil
         libraryTab = nil
         previewingAttachmentID = nil
         previewURL = nil
@@ -243,20 +249,54 @@ final class ChatViewModel {
 
     private var readingChat: Bool {
         NSApp.isActive && NSApp.keyWindow?.identifier?.rawValue == "dotChatMainWindow"
-            && !access.locked && isNearBottom && !showingSearch && libraryTab == nil
+            && !access.locked && isNearBottom && !showingSearch && libraryTab == nil && presentedThread == nil
     }
 
     func markReadIfVisible() {
         if readingChat { markRead() }
     }
 
-    func quoteInDraft(_ text: String) {
-        let excerpt = text.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard !excerpt.isEmpty else { return }
-        let quote = excerpt.components(separatedBy: .newlines).map { "> " + $0 }.joined(separator: "\n")
-        draft += (draft.isEmpty ? "" : "\n\n") + quote + "\n\n"
+    func replies(to parentID: String) -> [Message] {
+        let visible = messages
+        if replyCache == nil {
+            var grouped: [String: [Message]] = [:]
+            for message in visible {
+                if let reply = message.reply { grouped[reply.parentID, default: []].append(message) }
+            }
+            replyCache = grouped
+        }
+        return replyCache?[parentID] ?? []
+    }
+
+    func senderName(for role: MessageRole) -> String {
+        switch role {
+        case .assistant: session?.dot.displayName ?? "Dot"
+        case .system: "System"
+        case .user: session?.user.name ?? "You"
+        }
+    }
+
+    func startReply(_ message: Message) {
+        guard !access.locked, let current = messages.first(where: { $0.id == message.id }),
+              let target = ReplyReference(parent: current) else { return }
+        presentedThread = nil
+        snapshot?.draftReply = target
         draftChanged()
-        focusRequest = UUID()
+        focusComposer()
+    }
+
+    func cancelReply() {
+        snapshot?.draftReply = nil
+        draftChanged()
+        focusComposer()
+    }
+
+    func jumpToOriginal(_ target: ReplyReference) {
+        guard messages.contains(where: { $0.id == target.parentID }) else {
+            notice = "The original message is outside downloaded history or was deleted."
+            return
+        }
+        jumpToMessage(target.parentID)
     }
 
     func dismissFailed(_ id: UUID) {
@@ -312,7 +352,10 @@ final class ChatViewModel {
         // An unchanged refresh should not rebuild and rewrite a long transcript.
         let newestID = incoming.max { $0.createdAt < $1.createdAt }?.id
         if let newestID, current.syncedThroughID == newestID,
-           current.messages.suffix(incoming.count).elementsEqual(incoming), current.pendingSends.isEmpty {
+           current.pendingSends.isEmpty,
+           current.messages.suffix(incoming.count).elementsEqual(incoming, by: { cached, raw in
+               cached == raw.restoringReply(cached.reply)
+           }) {
             lastSynced = .now
             return
         }
@@ -557,7 +600,9 @@ final class ChatViewModel {
     func send() {
         guard canSend, snapshot != nil else { return }
         saveTask?.cancel(); saveTask = nil
-        let pending = PendingSend(text: draft.trimmingCharacters(in: .whitespacesAndNewlines), attachments: draftAttachments)
+        let pending = PendingSend(text: draft.trimmingCharacters(in: .whitespacesAndNewlines),
+                                  attachments: draftAttachments, reply: replyTarget)
+        snapshot?.draftReply = nil
         if draftAttachments.contains(where: { $0.localURL == previewURL }) { previewURL = nil }
         snapshot?.pendingSends.append(pending)
         draft = ""; draftAttachments = []
@@ -573,10 +618,11 @@ final class ChatViewModel {
     }
 
     func editFailed(_ requestID: UUID) {
-        guard !isSending, draft.isEmpty, draftAttachments.isEmpty,
+        guard !isSending, draft.isEmpty, draftAttachments.isEmpty, replyTarget == nil,
               let pending = snapshot?.pendingSends.first(where: { $0.id == requestID }), pending.delivery == .failed else { return }
         saveTask?.cancel(); saveTask = nil
         draft = pending.text
+        snapshot?.draftReply = pending.reply
         draftAttachments = pending.attachments
         snapshot?.pendingSends.removeAll { $0.id == requestID }
         focusRequest = UUID()
@@ -641,7 +687,7 @@ final class ChatViewModel {
                 try Task.checkCancellation()
                 guard self.isCurrent(token, key: key), self.snapshot?.pendingSends.contains(where: { $0.id == id }) == true else { throw CancellationError() }
                 submitted = true
-                let message = try await self.service.send(text: pending.text,
+                let message = try await self.service.send(text: pending.wireText,
                     attachments: pending.attachments.compactMap(\.uploaded), requestID: pending.id)
                 guard self.isCurrent(token, key: key) else { return }
                 if var current = self.snapshot {
@@ -938,6 +984,7 @@ final class ChatViewModel {
     }
 
     private func clearConversationExtras() {
+        presentedThread = nil
         libraryTab = nil
         legacySavedIDs = []
         firstUnreadID = nil

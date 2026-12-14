@@ -65,8 +65,9 @@ import DotChatCore
     #expect(!model.showingSearch)
     #expect(model.messageJump?.id == "older")
     model.draft = "Existing draft"
-    model.quoteInDraft("First line\nSecond line")
-    #expect(model.draft == "Existing draft\n\n> First line\n> Second line\n\n")
+    model.startReply(try #require(model.messages.first))
+    #expect(model.draft == "Existing draft")
+    #expect(model.replyTarget?.parentID == "older")
     await model.disconnect()
     #expect(model.savedIDs.isEmpty)
     #expect(model.messageJump == nil)

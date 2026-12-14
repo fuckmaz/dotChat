@@ -123,24 +123,66 @@ struct ConversationLibrary: View {
     }
 }
 
-struct QuoteExcerptView: View {
-    @State var excerpt: String
-    let onQuote: (String) -> Void
+struct ReplyLink: View {
+    let target: ReplyReference
+    let model: ChatViewModel
+    var composing = false
+
+    var body: some View {
+        let name = model.senderName(for: target.role)
+        let label = composing ? "Replying to " + name : "In reply to " + name
+        Button { model.jumpToOriginal(target) } label: {
+            HStack(spacing: 5) {
+                Image(systemName: "square.3.layers.3d")
+                Text(label + " · " + target.excerpt).lineLimit(1)
+            }
+            .font(.caption).foregroundStyle(.secondary)
+            .padding(.horizontal, 4).frame(minHeight: 18)
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .help(composing ? "A short quotation will be sent with your reply. Click to show the original." : "Show original message")
+        .accessibilityLabel(label + ", " + target.excerpt)
+        .accessibilityHint("Show original message")
+    }
+}
+
+struct ReplyThreadView: View {
+    let parentID: String
+    let model: ChatViewModel
     @Environment(\.dismiss) private var dismiss
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 12) {
-            Text("Quote in Draft").font(.headline)
-            Text("Keep the passage you want to reply to.").foregroundStyle(.secondary)
-            TextEditor(text: $excerpt).font(.body).border(.quaternary)
-                .accessibilityLabel("Excerpt to quote")
+        VStack(spacing: 14) {
             HStack {
+                Text("Replies").font(.headline)
                 Spacer()
-                Button("Cancel") { dismiss() }.keyboardShortcut(.cancelAction)
-                Button("Add Quote") { dismiss(); onQuote(excerpt) }
-                    .keyboardShortcut(.defaultAction)
-                    .disabled(excerpt.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
+                Button("Done") { dismiss() }.keyboardShortcut(.cancelAction)
             }
-        }.padding(18).frame(width: 480, height: 300)
+            ScrollView {
+                LazyVStack(spacing: 16) {
+                    if let original = model.messages.first(where: { $0.id == parentID }) {
+                        threadRow(original)
+                    } else {
+                        Text("Original message unavailable").foregroundStyle(.secondary)
+                    }
+                    Divider()
+                    ForEach(model.replies(to: parentID)) { reply in
+                        threadRow(reply)
+                    }
+                }
+            }
+        }
+        .padding(18)
+        .frame(minWidth: 370, idealWidth: 500, minHeight: 320, idealHeight: 420)
+    }
+
+    private func threadRow(_ message: Message) -> some View {
+        VStack(alignment: .trailing, spacing: 4) {
+            MessageRow(message: message, isSearchResult: false, startsGroup: true,
+                       model: model, inThread: true)
+            Button("Show in Chat") { model.jumpToMessage(message.id) }
+                .buttonStyle(.link).font(.caption)
+        }
     }
 }

@@ -8,7 +8,6 @@ import DotChatCore
 struct ChatView: View {
     @AppStorage(ChatTextSize.preferenceKey) private var textSize = ChatTextSize.standard.rawValue
     @AppStorage("sendWithCommandReturn") private var sendWithCommandReturn = false
-    @State private var quotingMessage: Message?
     @State private var highlightedMessageID: String?
     @Bindable var model: ChatViewModel
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
@@ -74,8 +73,8 @@ struct ChatView: View {
         .quickLookPreview($model.previewURL)
         .sheet(isPresented: $model.showingPrompts) { PromptManager(library: model.prompts) }
         .sheet(item: $model.libraryTab) { ConversationLibrary(tab: $0, model: model) }
-        .sheet(item: $quotingMessage) { message in
-            QuoteExcerptView(excerpt: message.text) { model.quoteInDraft($0) }
+        .sheet(item: $model.presentedThread) { parent in
+            ReplyThreadView(parentID: parent.id, model: model)
         }
         // The connection belongs to the model. A privacy lock can unmount this
         // view while the initial connection is still in progress.
@@ -282,7 +281,6 @@ struct ChatView: View {
                             }
                             MessageRow(message: message,
                                 isSearchResult: activeResultID == message.id || highlightedMessageID == message.id,
-                                onQuote: { quotingMessage = message },
                                 startsGroup: startsGroup,
                                 model: model)
                         }.id(message.id)
@@ -535,19 +533,19 @@ struct MessageRow: View {
     @Environment(\.colorScheme) private var colorScheme
     let message: Message
     let isSearchResult: Bool
-    let onQuote: () -> Void
     let startsGroup: Bool
     @Bindable var model: ChatViewModel
     private var isUser: Bool { message.role == .user }
     private var isSystem: Bool { message.role == .system }
     @Environment(\.findPhrase) private var query
     @Environment(\.colorSchemeContrast) private var contrast
+    var inThread = false
     @State var hovering = false
     @State private var activeAction: String?
     private var saved: Bool { model.isSaved(message.id) }
     private var hasReactions: Bool { !message.reactionSummaries.isEmpty }
     private var senderName: String {
-        isUser ? (model.session?.user.name ?? "You") : isSystem ? "System" : (model.session?.dot.displayName ?? "Dot")
+        model.senderName(for: message.role)
     }
 
     var body: some View {
@@ -565,6 +563,9 @@ struct MessageRow: View {
                             .fontWeight(.medium)
                         Text(message.createdAt, format: .dateTime.hour().minute()).foregroundStyle(.secondary)
                     }.font(.caption).foregroundStyle(.secondary).padding(.horizontal, 3)
+                }
+                if let target = message.reply, !inThread {
+                    ReplyLink(target: target, model: model)
                 }
                 VStack(alignment: .leading, spacing: 10) {
                     if !message.text.isEmpty {
@@ -611,14 +612,28 @@ struct MessageRow: View {
                 .frame(maxWidth: 610, alignment: isUser ? .trailing : .leading)
                 .contextMenu {
                     if message.delivery == .sent {
+                        Button("Reply", systemImage: "arrowshape.turn.up.left") { model.startReply(message) }
                         Button(saved ? "Remove Bookmark" : "Save Message", systemImage: saved ? "bookmark.slash" : "bookmark") {
                             model.toggleSaved(message)
                         }
                     }
                     if !message.text.isEmpty {
-                        Button("Quote in Draft…", systemImage: "quote.opening", action: onQuote)
                         Button("Copy message", systemImage: "doc.on.doc", action: copyMessage)
                     }
+                }
+                if !inThread, !model.replies(to: message.id).isEmpty {
+                    let count = model.replies(to: message.id).count
+                    Button { model.presentedThread = message } label: {
+                        HStack(spacing: 4) {
+                            Image(systemName: "arrowshape.turn.up.left")
+                            Text(count == 1 ? "1 reply" : "\(count) replies")
+                            Image(systemName: "chevron.right").imageScale(.small)
+                        }
+                        .font(.caption).padding(.horizontal, 4).frame(minHeight: 18)
+                        .contentShape(Rectangle())
+                    }
+                    .buttonStyle(.plain).foregroundStyle(Color.accentColor)
+                    .help("Show original and replies")
                 }
                 if isUser, message.delivery != .sent { deliveryLabel }
             }
@@ -645,9 +660,9 @@ struct MessageRow: View {
         HStack(spacing: 0) {
             if !message.text.isEmpty {
                 action("Copy message", "doc.on.doc", copyMessage)
-                action("Quote in Draft", "quote.opening", onQuote)
             }
             if message.delivery == .sent {
+                action("Reply", "arrowshape.turn.up.left") { model.startReply(message) }
                 action(saved ? "Remove Bookmark" : "Save Message", saved ? "bookmark.fill" : "bookmark") {
                     model.toggleSaved(message)
                 }
@@ -697,7 +712,7 @@ struct MessageRow: View {
                     .disabled(model.isSending || model.status != .connected)
                 if message.delivery == .failed {
                     Button("Edit") { model.editFailed(request) }.buttonStyle(.plain).foregroundStyle(Color.accentColor)
-                        .disabled(model.isSending || !model.draft.isEmpty || !model.draftAttachments.isEmpty)
+                        .disabled(model.isSending || !model.draft.isEmpty || !model.draftAttachments.isEmpty || model.replyTarget != nil)
                     Button("Dismiss") { model.dismissFailed(request) }.buttonStyle(.plain)
                         .disabled(model.isSending)
                 }

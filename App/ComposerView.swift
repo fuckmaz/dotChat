@@ -42,6 +42,17 @@ struct ComposerView: View {
 
     var body: some View {
         VStack(spacing: 6) {
+            if let target = model.replyTarget {
+                HStack(spacing: 6) {
+                    ReplyLink(target: target, model: model, composing: true)
+                    Spacer(minLength: 0)
+                    Button(action: model.cancelReply) {
+                        Image(systemName: "xmark.circle.fill").frame(width: 24, height: 24)
+                    }
+                    .buttonStyle(.plain).foregroundStyle(.secondary)
+                    .accessibilityLabel("Cancel reply").help("Cancel reply and keep draft")
+                }.padding(.horizontal, 8)
+            }
             if !suggestions.isEmpty {
                 promptMenu
             }

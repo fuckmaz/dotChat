@@ -92,6 +92,26 @@ public struct UploadedAttachment: Codable, Hashable, Sendable, Identifiable {
     }
 }
 
+/// Stored only with this conversation. The service receives a short Markdown quote.
+public struct ReplyReference: Codable, Hashable, Sendable {
+    public let parentID: String
+    public let role: MessageRole
+    public let excerpt: String
+
+    public init?(parent: Message) {
+        guard parent.delivery == .sent, parent.deletedAt == nil else { return nil }
+        let text = parent.text.trimmingCharacters(in: .whitespacesAndNewlines)
+        let source = text.isEmpty ? (parent.attachments.first?.name ?? "") : text
+        let line = source.prefix(141).split(whereSeparator: \.isNewline).joined(separator: " ")
+        guard !line.isEmpty else { return nil }
+        parentID = parent.id
+        role = parent.role
+        excerpt = source.count > 140 ? String(line.prefix(139)) + "…" : line
+    }
+
+    var prefix: String { "> " + excerpt + "\n\n" }
+}
+
 public struct Message: Codable, Hashable, Sendable, Identifiable {
     public var id: String
     public var senderID: String
@@ -104,6 +124,7 @@ public struct Message: Codable, Hashable, Sendable, Identifiable {
     public var delivery: DeliveryState
     public var deliveryError: String?
     public var deletedAt: Date?
+    public var reply: ReplyReference?
     /// One emoji per room participant, keyed by their account-user identifier.
     public var reactions: [String: String]
     public init(id: String, senderID: String, role: MessageRole, text: String,
@@ -119,7 +140,7 @@ public struct Message: Codable, Hashable, Sendable, Identifiable {
 
     private enum CodingKeys: String, CodingKey {
         case id, senderID, role, text, attachments, createdAt, updatedAt, requestID
-        case delivery, deliveryError, deletedAt, reactions
+        case delivery, deliveryError, deletedAt, reactions, reply
     }
 
     public init(from decoder: Decoder) throws {
@@ -136,6 +157,18 @@ public struct Message: Codable, Hashable, Sendable, Identifiable {
                   deliveryError: try c.decodeIfPresent(String.self, forKey: .deliveryError),
                   deletedAt: try c.decodeIfPresent(Date.self, forKey: .deletedAt),
                   reactions: try c.decodeIfPresent([String: String].self, forKey: .reactions) ?? [:])
+        reply = try c.decodeIfPresent(ReplyReference.self, forKey: .reply)
+    }
+
+    /// Restore context only for a local publication, never by inferring a link from Markdown.
+    public func restoringReply(_ reference: ReplyReference?) -> Message {
+        guard role == .user, deletedAt == nil, reply == nil, let reference else { return self }
+        var copy = self
+        copy.reply = reference
+        if text.utf8.starts(with: reference.prefix.utf8) {
+            copy.text = String(text.dropFirst(reference.prefix.count))
+        }
+        return copy
     }
 
     public var reactionSummaries: [MessageReactionSummary] {
@@ -178,16 +211,20 @@ public struct PendingSend: Codable, Hashable, Sendable, Identifiable {
     public var attachments: [PendingAttachment]
     public var createdAt: Date
     public var delivery: DeliveryState
+    public var reply: ReplyReference?
+    public var wireText: String { (reply?.prefix ?? "") + text }
     public init(id: UUID = UUID(), text: String, attachments: [PendingAttachment] = [],
-                createdAt: Date = .now, delivery: DeliveryState = .sending) {
+                createdAt: Date = .now, delivery: DeliveryState = .sending, reply: ReplyReference? = nil) {
         self.id = id; self.text = text; self.attachments = attachments
-        self.createdAt = createdAt; self.delivery = delivery
+        self.createdAt = createdAt; self.delivery = delivery; self.reply = reply
     }
     public func message(senderID: String) -> Message {
-        Message(id: "pending-\(id.uuidString)", senderID: senderID, role: .user, text: text,
+        var message = Message(id: "pending-\(id.uuidString)", senderID: senderID, role: .user, text: text,
                 attachments: attachments.map { $0.uploaded?.reference ?? AttachmentReference(
                     id: $0.id.uuidString, name: $0.name, kind: .file) },
                 createdAt: createdAt, requestID: id, delivery: delivery)
+        message.reply = reply
+        return message
     }
 }
 
@@ -195,6 +232,7 @@ public struct ConversationSnapshot: Codable, Sendable {
     public var session: DotSession
     public var messages: [Message]
     public var olderCursor: String?
+    public var draftReply: ReplyReference?
     public var draft: String
     public var draftAttachments: [PendingAttachment]
     public var pendingSends: [PendingSend]

@@ -37,6 +37,7 @@ public actor ConversationCache {
     // typing pause. The prefix cannot collide with a base64 conversation key.
     private struct Draft: Codable {
         let text: String
+        let reply: ReplyReference?
         let attachments: [PendingAttachment]
     }
 
@@ -47,7 +48,7 @@ public actor ConversationCache {
     public func saveDraft(_ snapshot: ConversationSnapshot) throws {
         let key = snapshot.session.conversationKey.storageKey
         guard try record(key) != nil else { return try save(snapshot) }
-        let draft = Draft(text: snapshot.draft, attachments: snapshot.draftAttachments)
+        let draft = Draft(text: snapshot.draft, reply: snapshot.draftReply, attachments: snapshot.draftAttachments)
         try store(JSONEncoder().encode(draft), key: "draft:" + key)
         try modelContext.save()
     }
@@ -61,6 +62,7 @@ public actor ConversationCache {
         if let row = try self.record("draft:" + storageKey) {
             let draft = try JSONDecoder().decode(Draft.self, from: row.snapshot)
             snapshot.draft = draft.text
+            snapshot.draftReply = draft.reply
             snapshot.draftAttachments = draft.attachments
         }
         // A crash cannot tell us whether the server accepted an in-flight publication.
