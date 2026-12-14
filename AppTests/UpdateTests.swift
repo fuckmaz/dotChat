@@ -37,14 +37,41 @@ import Testing
 }
 
 extension UpdateTests {
-    @Test func packagedUpdateCanBeVerifiedAndStaged() throws {
+    @Test func rejectsStaleDestinationAndRestoresOnLaunchFailure() throws {
+        let fm = FileManager.default
+        let root = URL.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        let app = root.appendingPathComponent("dotChat.app")
+        let info = app.appendingPathComponent("Contents/Info.plist")
+        let backup = root.appendingPathComponent("previous.app.backup")
+        try fm.createDirectory(at: info.deletingLastPathComponent(), withIntermediateDirectories: true)
+        defer { try? fm.removeItem(at: root) }
+        let plist = ["CFBundleIdentifier": "io.github.fuckmaz.dotchat", "CFBundleShortVersionString": "0.2.0"]
+        try PropertyListEncoder().encode(plist).write(to: info)
+        try ReleaseUpdate.validateDestination(app, running: "0.2.0")
+        #expect(throws: UpdateFailure.self) { try ReleaseUpdate.validateDestination(app, running: "0.1.25") }
+        #expect(!ReleaseUpdate.supportsSystem("999.0"))
+        #expect(!ReleaseUpdate.supportsSystem("27.x"))
+        try fm.moveItem(at: app, to: backup)
+        try fm.createDirectory(at: app, withIntermediateDirectories: false)
+        let helper = Process()
+        helper.executableURL = URL(fileURLWithPath: "/bin/sh")
+        helper.arguments = ["-c", GitHubUpdates.relaunchScript, "test", "99999999", app.path, backup.path, "/usr/bin/false"]
+        try helper.run()
+        helper.waitUntilExit()
+        try ReleaseUpdate.validateDestination(app, running: "0.2.0")
+        #expect(fm.fileExists(atPath: backup.path + ".failed"))
+    }
+
+    @Test(.enabled(if: ProcessInfo.processInfo.environment["DOTCHAT_SIGNED_FIXTURE"] != nil))
+    func packagedUpdateCanBeVerifiedAndStaged() throws {
         guard let path = ProcessInfo.processInfo.environment["DOTCHAT_SIGNED_FIXTURE"] else { return }
         let base = URL(fileURLWithPath: path)
         let bytes = try Data(contentsOf: base)
         let signature = try Data(contentsOf: base.appendingPathExtension("sig"))
         let archive = GitHubRelease.Asset(id: 1, name: "dotChat-0.1.24-macOS-arm64.zip", size: bytes.count)
         let sig = GitHubRelease.Asset(id: 2, name: archive.name + ".sig", size: signature.count)
-        let update = ReleaseUpdate(version: "0.1.24", archive: archive, signature: sig)
+        let expected = ProcessInfo.processInfo.environment["DOTCHAT_FIXTURE_VERSION"] ?? "0.1.24"
+        let update = ReleaseUpdate(version: expected, archive: archive, signature: sig)
         let root = URL.temporaryDirectory.appendingPathComponent(UUID().uuidString)
         try FileManager.default.createDirectory(at: root, withIntermediateDirectories: false)
         defer { try? FileManager.default.removeItem(at: root) }

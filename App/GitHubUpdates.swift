@@ -5,9 +5,10 @@ import Security
 import SwiftUI
 
 enum UpdateFailure: LocalizedError {
-    case metadata, signature, access, keychain, install, size, network
+    case unpublished, metadata, signature, access, keychain, install, size, network
     var errorDescription: String? {
         switch self {
+        case .unpublished: "Connected to GitHub. No stable release has been published yet."
         case .metadata: "The release is missing a matching signed Apple Silicon archive."
         case .signature: "The update signature is invalid. The app has not been changed."
         case .access: "No published release is accessible. For a private repository, check the token and its Contents read permission."
@@ -67,6 +68,24 @@ struct ReleaseUpdate: Sendable {
         return try Curve25519.Signing.PublicKey(rawRepresentation: data)
     }
 
+    static func validateDestination(_ app: URL, running: String) throws {
+        let data = try Data(contentsOf: app.appendingPathComponent("Contents/Info.plist"))
+        guard let plist = try PropertyListSerialization.propertyList(from: data, format: nil) as? [String: Any],
+              plist["CFBundleIdentifier"] as? String == "io.github.fuckmaz.dotchat",
+              plist["CFBundleShortVersionString"] as? String == running,
+              running != "0.0.0" else { throw UpdateFailure.install }
+    }
+
+    static func supportsSystem(_ minimum: String) -> Bool {
+        let parts = minimum.components(separatedBy: ".")
+        var numbers = parts.compactMap(Int.init)
+        guard (1...3).contains(parts.count), numbers.map(String.init) == parts,
+              numbers.allSatisfy({ $0 >= 0 }) else { return false }
+        numbers += [0, 0]
+        return ProcessInfo.processInfo.isOperatingSystemAtLeast(.init(
+            majorVersion: numbers[0], minorVersion: numbers[1], patchVersion: numbers[2]))
+    }
+
     // Only signed bytes reach ditto. The existing app remains in place until the final swap.
     func stage(_ data: Data, signature: Data, beside app: URL) throws -> URL {
         try Self.verify(data, signature: signature, key: Self.publicKey())
@@ -92,6 +111,8 @@ struct ReleaseUpdate: Sendable {
                   plist["CFBundleIdentifier"] as? String == "io.github.fuckmaz.dotchat",
                   plist["CFBundleShortVersionString"] as? String == version,
                   plist["CFBundleIconName"] as? String == "dotChatMonochrome",
+                  let minimum = plist["LSMinimumSystemVersion"] as? String, Self.supportsSystem(minimum),
+                  Bundle(url: replacement)?.executableArchitectures?.contains(NSNumber(value: CPU_TYPE_ARM64)) == true,
                   plist["CFBundleExecutable"] as? String == "dotChat" else { throw UpdateFailure.metadata }
             try run("/usr/bin/codesign", ["--verify", "--deep", "--strict", replacement.path])
             return replacement
@@ -113,9 +134,10 @@ final class ReleaseClient: NSObject, URLSessionTaskDelegate, Sendable {
         return URLRequest(url: url)
     }
 
-    func fetch(_ asset: GitHubRelease.Asset? = nil, token: String?) async throws -> Data {
+    func fetch(_ asset: GitHubRelease.Asset? = nil, token: String?, list: Bool = false) async throws -> Data {
         let path = asset.map { "assets/\($0.id)" } ?? "latest"
-        let url = URL(string: "https://api.github.com/repos/\(Self.repository)/releases/\(path)")!
+        let base = "https://api.github.com/repos/\(Self.repository)/releases"
+        let url = URL(string: list ? base + "?per_page=1" : base + "/" + path)!
         var request = URLRequest(url: url, timeoutInterval: 45)
         request.setValue(asset == nil ? "application/vnd.github+json" : "application/octet-stream", forHTTPHeaderField: "Accept")
         request.setValue("dotChat-macOS", forHTTPHeaderField: "User-Agent")
@@ -129,6 +151,11 @@ final class ReleaseClient: NSObject, URLSessionTaskDelegate, Sendable {
         let (file, response) = try await session.download(for: request)
         defer { try? FileManager.default.removeItem(at: file) }
         guard let http = response as? HTTPURLResponse else { throw UpdateFailure.network }
+        if http.statusCode == 404, asset == nil, !list {
+            // The latest endpoint uses 404 for both a private repo and an empty release list.
+            _ = try await fetch(token: token, list: true)
+            throw UpdateFailure.unpublished
+        }
         if [401, 403, 404].contains(http.statusCode) { throw UpdateFailure.access }
         guard http.statusCode == 200 else { throw UpdateFailure.network }
         let size = try file.resourceValues(forKeys: [.fileSizeKey]).fileSize ?? 0
@@ -219,15 +246,16 @@ final class GitHubUpdates {
         message = "Checking GitHub Releases…"
         lastAttempt = .now
         do {
-            let update = try await Task.detached(priority: .utility) {
-                let bytes = try await ReleaseClient().fetch(token: UpdateCredential.read())
-                let release = try JSONDecoder().decode(GitHubRelease.self, from: bytes)
-                return try release.candidate(current: GitHubUpdates.version)
-            }.value
+            let token = try await Task.detached(priority: .utility) { try UpdateCredential.read() }.value
+            try Task.checkCancellation()
+            let bytes = try await ReleaseClient().fetch(token: token)
+            let release = try JSONDecoder().decode(GitHubRelease.self, from: bytes)
+            let update = try release.candidate(current: GitHubUpdates.version)
             guard !model.access.locked, !Task.isCancelled else { message = ""; lastAttempt = nil; return }
             offer = update
             message = update.map { "Version \($0.version) is available." } ?? "dotChat is up to date."
         } catch {
+            guard !model.access.locked, !Task.isCancelled else { message = ""; lastAttempt = nil; return }
             message = (error as? UpdateFailure ?? .network).localizedDescription
         }
         if manual, offer == nil, !model.access.locked, !Task.isCancelled { alertMessage = message }
@@ -259,24 +287,37 @@ final class GitHubUpdates {
         }
     }
 
+    nonisolated static let relaunchScript = """
+    while kill -0 "$1" 2>/dev/null; do /bin/sleep 1; done
+    "$4" "$2" && exit 0
+    /bin/mv "$2" "$3.failed" || exit 1
+    /bin/mv "$3" "$2" || { /bin/mv "$3.failed" "$2"; exit 1; }
+    exec "$4" "$2"
+    """
+
     private static func swapAndRestart(app: URL, staged: URL) throws {
         // Swap atomically on the same volume. Keep the old bundle for recovery.
         let fm = FileManager.default
         let folder = staged.deletingLastPathComponent()
+        do { try ReleaseUpdate.validateDestination(app, running: Self.version) }
+        catch { try? fm.removeItem(at: folder); throw UpdateFailure.install }
         guard renamex_np(staged.path, app.path, UInt32(RENAME_SWAP)) == 0 else {
             try? fm.removeItem(at: folder)
             throw UpdateFailure.install
         }
         let restart = Process()
         restart.executableURL = URL(fileURLWithPath: "/bin/sh")
-        restart.arguments = ["-c", #"while kill -0 "$1" 2>/dev/null; do /bin/sleep 1; done; exec /usr/bin/open "$2""#,
-                             "dotChat-update", String(ProcessInfo.processInfo.processIdentifier), app.path]
-        do { try restart.run() }
-        catch {
-            _ = renamex_np(staged.path, app.path, UInt32(RENAME_SWAP))
+        let backup = folder.appendingPathComponent("previous.app.backup")
+        do {
+            try fm.moveItem(at: staged, to: backup)
+            restart.arguments = ["-c", relaunchScript, "dotChat-update",
+                                 String(ProcessInfo.processInfo.processIdentifier), app.path, backup.path, "/usr/bin/open"]
+            try restart.run()
+        } catch {
+            let previous = fm.fileExists(atPath: backup.path) ? backup : staged
+            _ = renamex_np(previous.path, app.path, UInt32(RENAME_SWAP))
             throw UpdateFailure.install
         }
-        try? fm.moveItem(at: staged, to: folder.appendingPathComponent("previous.app.backup"))
         NSApp.terminate(nil)
     }
 }
