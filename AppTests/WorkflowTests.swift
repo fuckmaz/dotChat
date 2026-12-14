@@ -146,7 +146,12 @@ import Testing
         let failed = try #require(model.replies(to: parent.id).first)
         model.startReply(failed)
         #expect(model.replyTarget == nil)
+        model.openSearch()
+        model.presentedThread = parent
+        let priorFocus = model.focusRequest
         model.editFailed(pending.id)
+        #expect(model.presentedThread == nil)
+        #expect(!model.showingSearch && model.focusRequest != priorFocus)
         #expect(model.draft == pending.text && model.replyTarget == reference)
         #expect(model.replies(to: parent.id).isEmpty)
         await model.disconnect()

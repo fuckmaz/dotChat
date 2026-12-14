@@ -4,12 +4,7 @@ public enum MessageReconciler {
     /// Keep tombstones so a delayed older page cannot resurrect a deleted message.
     public static func merge(existing: [Message], incoming: [Message]) -> [Message] {
         var byID = Dictionary(existing.map { ($0.id, $0) }, uniquingKeysWith: newest)
-        for message in incoming {
-            if let previous = byID[message.id],
-               previous.updatedAt > message.updatedAt ||
-               (previous.updatedAt == message.updatedAt && previous.deletedAt != nil && message.deletedAt == nil) { continue }
-            byID[message.id] = message.restoringReply(byID[message.id]?.reply)
-        }
+        byID.merge(incoming.lazy.map { ($0.id, $0) }, uniquingKeysWith: newest)
         // Filter optimistic copies once, even when merging many history pages.
         let confirmed = Set(byID.values.compactMap { $0.delivery == .sent && $0.role == .user ? $0.requestID : nil })
         if !confirmed.isEmpty, byID.values.contains(where: { $0.delivery != .sent }) {
@@ -40,8 +35,9 @@ public enum MessageReconciler {
         let acknowledged = Set(incoming.filter { $0.role == .user && $0.delivery == .sent }.compactMap(\.requestID))
         if var saved = snapshot.bookmarks, !saved.isEmpty {
             for message in incoming {
-                guard let old = saved[message.id], message.updatedAt >= old.updatedAt else { continue }
-                saved[message.id] = message.deletedAt == nil ? message : nil
+                guard let old = saved[message.id] else { continue }
+                let winner = newest(old, message)
+                saved[message.id] = winner.deletedAt == nil ? winner : nil
             }
             snapshot.bookmarks = saved
         }
@@ -58,6 +54,12 @@ public enum MessageReconciler {
     }
 
     private static func newest(_ left: Message, _ right: Message) -> Message {
-        left.updatedAt > right.updatedAt ? left : right
+        // A newer event can omit requestID before the POST response establishes
+        // the reply link. Keep only the context from the older revision.
+        if left.updatedAt > right.updatedAt ||
+            (left.updatedAt == right.updatedAt && left.deletedAt != nil && right.deletedAt == nil) {
+            return left.restoringReply(right.reply)
+        }
+        return right.restoringReply(left.reply)
     }
 }

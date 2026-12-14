@@ -621,11 +621,12 @@ final class ChatViewModel {
         guard !isSending, draft.isEmpty, draftAttachments.isEmpty, replyTarget == nil,
               let pending = snapshot?.pendingSends.first(where: { $0.id == requestID }), pending.delivery == .failed else { return }
         saveTask?.cancel(); saveTask = nil
+        presentedThread = nil
         draft = pending.text
         snapshot?.draftReply = pending.reply
         draftAttachments = pending.attachments
         snapshot?.pendingSends.removeAll { $0.id == requestID }
-        focusRequest = UUID()
+        focusComposer()
         scheduleSave()
     }
 

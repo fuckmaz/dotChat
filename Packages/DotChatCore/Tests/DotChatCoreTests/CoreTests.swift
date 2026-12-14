@@ -127,3 +127,47 @@ import Testing
     MessageReconciler.apply([stale], to: &snapshot)
     #expect(MessageReconciler.visibleMessages(in: snapshot).isEmpty)
 }
+
+@Test(arguments: [true, false])
+func replyAcknowledgmentKeepsNewestRevision(ackFirst: Bool) throws {
+    let session = MockDotService.session
+    let parent = Message(id: "parent", senderID: session.dot.id, role: .assistant, text: "Question")
+    let target = try #require(ReplyReference(parent: parent))
+    let pending = PendingSend(text: "Answer", reply: target)
+    let ack = Message(id: "server", senderID: session.user.id, role: .user, text: pending.wireText,
+                      requestID: pending.id)
+    var revision = ack
+    revision.updatedAt = ack.updatedAt.addingTimeInterval(10)
+    revision.requestID = nil
+    revision.text = "> Question\n\nEdited answer"
+    revision.reactions = [session.dot.id: "❤️"]
+
+    var snapshot = ConversationSnapshot(session: session, pendingSends: [pending])
+    MessageReconciler.apply([ackFirst ? ack : revision], to: &snapshot)
+    snapshot.bookmarks = [ack.id: try #require(snapshot.messages.first)]
+    MessageReconciler.apply([ackFirst ? revision : ack], to: &snapshot)
+    var expected = revision
+    expected.reply = target
+    expected.text = "Edited answer"
+    #expect(snapshot.pendingSends.isEmpty)
+    #expect(snapshot.messages == [expected])
+    #expect(snapshot.bookmarks?[ack.id] == expected)
+}
+
+@Test func lateAcknowledgmentLeavesDeletedOrNonUserRevisionUntouched() throws {
+    let session = MockDotService.session
+    let parent = Message(id: "parent", senderID: session.dot.id, role: .assistant, text: "Question")
+    let pending = PendingSend(text: "Answer", reply: try #require(ReplyReference(parent: parent)))
+    let ack = Message(id: "server", senderID: session.user.id, role: .user, text: pending.wireText,
+                      requestID: pending.id)
+    for role in [MessageRole.user, .assistant] {
+        var revision = ack
+        revision.requestID = nil
+        revision.role = role
+        revision.updatedAt = ack.updatedAt.addingTimeInterval(10)
+        if role == .user { revision.deletedAt = revision.updatedAt }
+        var snapshot = ConversationSnapshot(session: session, messages: [revision], pendingSends: [pending])
+        MessageReconciler.apply([ack], to: &snapshot)
+        #expect(snapshot.messages == [revision])
+    }
+}
