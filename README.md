@@ -224,7 +224,7 @@ local copy and GitHub settings to revoke access. A public release needs no token
 
 On the signing Mac, `./scripts/package.sh` produces an archive, a SHA-256
 checksum and a detached Ed25519 signature. A release must have a stable tag
-such as `v0.1.25`, the matching `dotChat-0.1.25-macOS-arm64.zip` and its
+such as `v0.1.26`, the matching `dotChat-0.1.26-macOS-arm64.zip` and its
 `.zip.sig`. Keep the signing seed in the private Application Support directory
 outside this repository and back it up securely. Without that seed, packaging
 produces a local build only. The app verifies the signature before extraction
@@ -241,6 +241,7 @@ Run these commands from the repository root:
 | `./scripts/build.sh Release` | Build the Release configuration. |
 | `./scripts/test.sh` | Run the core Swift package tests. |
 | `./scripts/test-native.sh` | Run native app state and rendering tests. |
+| `./scripts/check-release.sh` | Verify a release locally on the signing Mac. |
 | `./scripts/package.sh` | Build, ad-hoc sign, and archive a Release app. |
 | `./scripts/export-icons.sh` | Export app-icon previews using Xcode's Icon Composer. |
 
@@ -248,9 +249,10 @@ Run these commands from the repository root:
 project. The app uses a local [`DotChatCore`](Packages/DotChatCore) Swift package
 and Swift Markdown for message rendering.
 
-Automated tests use synthetic services and require no ChatGPT login. GitHub
-Actions runs the core and native tests and builds Release; it does not send
-live messages or use account credentials.
+Automated tests use synthetic services and require no ChatGPT login.
+Build and test releases locally on the signing Mac. The release check runs the
+core tests, packages the app, verifies its checksum and runs the native suite
+against that exact signed archive. GitHub hosts the finished release assets.
 
 For implementation details and verification evidence, see:
 
