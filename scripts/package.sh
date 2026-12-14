@@ -42,3 +42,13 @@ ditto -c -k --sequesterRsrc --keepParent "${staging_dir}/dotChat.app" "${archive
   shasum -a 256 "${archive_name}" > "${archive_name}.sha256"
 )
 printf 'Packaged %s\nChecksum %s.sha256\n' "${archive_path}" "${archive_path}"
+
+# Local development builds can still be packaged on machines without signing material.
+signature="${archive_path}.sig"
+if [[ -f "${HOME}/Library/Application Support/dotChat Release Signing/ed25519.key" ]]; then
+  ./scripts/sign-update.swift "$archive_path" App/Resources/update-public-key.txt
+  printf 'Update signature %s\n' "$signature"
+else
+  rm -f "$signature"
+  printf 'Local package only. The update signing key is not installed on this machine.\n'
+fi

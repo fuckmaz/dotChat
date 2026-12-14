@@ -14,7 +14,7 @@ struct SettingsView: View {
     @State private var notificationStatus: String?
     @State private var requestingNotifications = false
     @State private var confirmClear = false
-    enum Tab: String, CaseIterable { case account, appearance, chat, storage }
+    enum Tab: String, CaseIterable { case account, appearance, chat, storage, updates }
     @State var selectedTab: Tab = .account
 
     var body: some View {
@@ -170,6 +170,8 @@ struct SettingsView: View {
                         .font(.caption).foregroundStyle(.secondary)
                 }
             }.formStyle(.grouped).tabItem { Label("Storage", systemImage: "internaldrive") }.tag(Tab.storage)
+            UpdateSettings(model: model)
+                .tabItem { Label("Updates", systemImage: "arrow.down.circle") }.tag(Tab.updates)
         }
         .frame(width: 520, height: 440)
         .padding(.top, 12)

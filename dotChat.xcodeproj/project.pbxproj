@@ -37,9 +37,12 @@
 		AE684121FD278A3AC11B946A /* ConvenienceTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7D327D37B955653AE56975A7 /* ConvenienceTests.swift */; };
 		B36AD87214F8BCC413DAC089 /* SwiftCMark-LICENSE.txt in Resources */ = {isa = PBXBuildFile; fileRef = 88C2B31895CA77EE4073642E /* SwiftCMark-LICENSE.txt */; };
 		BD32F0D6A613D6746C35E0A2 /* ChatGlassSurface.swift in Sources */ = {isa = PBXBuildFile; fileRef = 079A1C5F272703989EECABF8 /* ChatGlassSurface.swift */; };
+		CCB1563BA7855E7E3546D854 /* GitHubUpdates.swift in Sources */ = {isa = PBXBuildFile; fileRef = 26D22304B45DC4C5D18B259B /* GitHubUpdates.swift */; };
 		CCCFD5C695CFD169A5F151C7 /* ChatViewModelTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 092C618A8FB69FB85D731AB5 /* ChatViewModelTests.swift */; };
 		D29465E5C24EE1305176706D /* Codex-LICENSE.txt in Resources */ = {isa = PBXBuildFile; fileRef = 0038666617E3B94DC13B9B04 /* Codex-LICENSE.txt */; };
+		E666B87D56FC2DF64389D033 /* update-public-key.txt in Resources */ = {isa = PBXBuildFile; fileRef = BD1312AC57A8201677EBB7B4 /* update-public-key.txt */; };
 		F028120399E04681499B9A07 /* dotChatMonochrome.icon in Resources */ = {isa = PBXBuildFile; fileRef = C0BB70321E86E717A9B88CC9 /* dotChatMonochrome.icon */; };
+		F49901270F775F36D2654A28 /* UpdateTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = BEEAA79340E0E6EA62B201F4 /* UpdateTests.swift */; };
 		F7B8C4A876679950F31B4256 /* MarkdownRenderingTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = E4D993A431C4C3EC1F96A627 /* MarkdownRenderingTests.swift */; };
 		FB21EB9C4E7D1043201B78AD /* ConversationLibrary.swift in Sources */ = {isa = PBXBuildFile; fileRef = CA90A1884591017D606911CA /* ConversationLibrary.swift */; };
 /* End PBXBuildFile section */
@@ -64,6 +67,7 @@
 		1AEACFD06F94AC22ACB830C6 /* DotActivityView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DotActivityView.swift; sourceTree = "<group>"; };
 		268D47E433C58C1C822F3850 /* SwiftMarkdown-LICENSE.txt */ = {isa = PBXFileReference; lastKnownFileType = text; path = "SwiftMarkdown-LICENSE.txt"; sourceTree = "<group>"; };
 		26D1E3E7F22106BD75262B96 /* ComposerAcceptanceTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ComposerAcceptanceTests.swift; sourceTree = "<group>"; };
+		26D22304B45DC4C5D18B259B /* GitHubUpdates.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = GitHubUpdates.swift; sourceTree = "<group>"; };
 		2ED96252055A9F495E496C33 /* DailyUseTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DailyUseTests.swift; sourceTree = "<group>"; };
 		325629CFAEAED155AADB52ED /* ChatViewModel.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ChatViewModel.swift; sourceTree = "<group>"; };
 		3FC83E691AFFD7B4E03128AA /* MarkdownMessageView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MarkdownMessageView.swift; sourceTree = "<group>"; };
@@ -81,6 +85,8 @@
 		A9BB024EC430A85CED069A08 /* TranscriptScrollTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TranscriptScrollTests.swift; sourceTree = "<group>"; };
 		AE9703F96B4AF7B5EB79FB35 /* Codex-NOTICE.txt */ = {isa = PBXFileReference; lastKnownFileType = text; path = "Codex-NOTICE.txt"; sourceTree = "<group>"; };
 		B1E681BCB279CB2F593E20F6 /* PromptLibrary.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PromptLibrary.swift; sourceTree = "<group>"; };
+		BD1312AC57A8201677EBB7B4 /* update-public-key.txt */ = {isa = PBXFileReference; lastKnownFileType = text; path = "update-public-key.txt"; sourceTree = "<group>"; };
+		BEEAA79340E0E6EA62B201F4 /* UpdateTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = UpdateTests.swift; sourceTree = "<group>"; };
 		C0BB70321E86E717A9B88CC9 /* dotChatMonochrome.icon */ = {isa = PBXFileReference; lastKnownFileType = wrapper.icon; path = dotChatMonochrome.icon; sourceTree = "<group>"; };
 		C7CADE24CA1A115FA289ADF1 /* SettingsView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SettingsView.swift; sourceTree = "<group>"; };
 		CA90A1884591017D606911CA /* ConversationLibrary.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ConversationLibrary.swift; sourceTree = "<group>"; };
@@ -138,6 +144,7 @@
 			isa = PBXGroup;
 			children = (
 				C0BB70321E86E717A9B88CC9 /* dotChatMonochrome.icon */,
+				BD1312AC57A8201677EBB7B4 /* update-public-key.txt */,
 				6D61C39EF3145753475589F7 /* ThirdParty */,
 			);
 			path = Resources;
@@ -153,6 +160,7 @@
 				E4D993A431C4C3EC1F96A627 /* MarkdownRenderingTests.swift */,
 				80117F736E34C96E49267E26 /* ReliabilityTests.swift */,
 				A9BB024EC430A85CED069A08 /* TranscriptScrollTests.swift */,
+				BEEAA79340E0E6EA62B201F4 /* UpdateTests.swift */,
 			);
 			path = AppTests;
 			sourceTree = "<group>";
@@ -175,6 +183,7 @@
 				1AEACFD06F94AC22ACB830C6 /* DotActivityView.swift */,
 				9E830CFE6D9D7C7242FB80EC /* DotChatApp.swift */,
 				067EB5410B2F4348BD3E4F42 /* FindHighlight.swift */,
+				26D22304B45DC4C5D18B259B /* GitHubUpdates.swift */,
 				3FC83E691AFFD7B4E03128AA /* MarkdownMessageView.swift */,
 				8ACA5CBD42F67DC13C13A495 /* MessageReactionsView.swift */,
 				B1E681BCB279CB2F593E20F6 /* PromptLibrary.swift */,
@@ -298,6 +307,7 @@
 				B36AD87214F8BCC413DAC089 /* SwiftCMark-LICENSE.txt in Resources */,
 				3D0175C44E6FBC559CED558F /* SwiftMarkdown-LICENSE.txt in Resources */,
 				F028120399E04681499B9A07 /* dotChatMonochrome.icon in Resources */,
+				E666B87D56FC2DF64389D033 /* update-public-key.txt in Resources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -323,6 +333,7 @@
 				2C60097D65BB799AB044D3DD /* DotActivityView.swift in Sources */,
 				9CCB30869CAF62846C00EEDE /* DotChatApp.swift in Sources */,
 				29A528158CB5F9EE59FA3D28 /* FindHighlight.swift in Sources */,
+				CCB1563BA7855E7E3546D854 /* GitHubUpdates.swift in Sources */,
 				9A0D05BFBA3AF1087ED60671 /* MarkdownMessageView.swift in Sources */,
 				6DDBDA3F3A0FBB8A90505028 /* MessageReactionsView.swift in Sources */,
 				882B43ED38BBC064F65CC535 /* PromptLibrary.swift in Sources */,
@@ -341,6 +352,7 @@
 				F7B8C4A876679950F31B4256 /* MarkdownRenderingTests.swift in Sources */,
 				06E119E19CFE4B8C68482735 /* ReliabilityTests.swift in Sources */,
 				0533A35BFAB80BC0B30E7DB1 /* TranscriptScrollTests.swift in Sources */,
+				F49901270F775F36D2654A28 /* UpdateTests.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -411,7 +423,7 @@
 				CODE_SIGNING_ALLOWED = NO;
 				CODE_SIGN_STYLE = Automatic;
 				COPY_PHASE_STRIP = NO;
-				CURRENT_PROJECT_VERSION = 25;
+				CURRENT_PROJECT_VERSION = 26;
 				DEBUG_INFORMATION_FORMAT = "dwarf-with-dsym";
 				ENABLE_APP_SANDBOX = NO;
 				ENABLE_HARDENED_RUNTIME = YES;
@@ -428,7 +440,7 @@
 				GENERATE_INFOPLIST_FILE = YES;
 				INFOPLIST_KEY_NSHumanReadableCopyright = "Copyright © 2026 maz";
 				MACOSX_DEPLOYMENT_TARGET = 27.0;
-				MARKETING_VERSION = 0.1.24;
+				MARKETING_VERSION = 0.1.25;
 				MTL_ENABLE_DEBUG_INFO = NO;
 				MTL_FAST_MATH = YES;
 				PRODUCT_NAME = "$(TARGET_NAME)";
@@ -528,7 +540,7 @@
 				CODE_SIGNING_ALLOWED = NO;
 				CODE_SIGN_STYLE = Automatic;
 				COPY_PHASE_STRIP = NO;
-				CURRENT_PROJECT_VERSION = 25;
+				CURRENT_PROJECT_VERSION = 26;
 				DEBUG_INFORMATION_FORMAT = dwarf;
 				ENABLE_APP_SANDBOX = NO;
 				ENABLE_HARDENED_RUNTIME = YES;
@@ -551,7 +563,7 @@
 				GENERATE_INFOPLIST_FILE = YES;
 				INFOPLIST_KEY_NSHumanReadableCopyright = "Copyright © 2026 maz";
 				MACOSX_DEPLOYMENT_TARGET = 27.0;
-				MARKETING_VERSION = 0.1.24;
+				MARKETING_VERSION = 0.1.25;
 				MTL_ENABLE_DEBUG_INFO = INCLUDE_SOURCE;
 				MTL_FAST_MATH = YES;
 				ONLY_ACTIVE_ARCH = YES;

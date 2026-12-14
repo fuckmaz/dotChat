@@ -1,0 +1,59 @@
+import CryptoKit
+import Foundation
+import Testing
+@testable import dotChat
+
+@Suite struct UpdateTests {
+    @Test func acceptsOnlyNewStableMatchingAssets() throws {
+        let version = "0.1.30"
+        let name = "dotChat-0.1.30-macOS-arm64.zip"
+        let assets = [GitHubRelease.Asset(id: 1, name: name, size: 999),
+                      GitHubRelease.Asset(id: 2, name: name + ".sig", size: 64)]
+        func select(_ tag: String, _ items: [GitHubRelease.Asset], preview: Bool = false) throws -> ReleaseUpdate? {
+            try GitHubRelease(tagName: tag, draft: false, prerelease: preview, assets: items)
+                .candidate(current: "0.1.25")
+        }
+        #expect(try select("v" + version, assets)?.version == version)
+        #expect(try select("0.1.25", assets) == nil)
+        #expect(try select("0.1.9", assets) == nil)
+        #expect(try select(version, assets, preview: true) == nil)
+        #expect(throws: UpdateFailure.self) { try select("0.1.30-rc1", assets) }
+        #expect(throws: UpdateFailure.self) { try select(version, [assets[0]]) }
+        #expect(throws: UpdateFailure.self) { try select("1.0.0", assets) }
+    }
+
+    @Test func rejectsTamperedDownloads() throws {
+        let key = Curve25519.Signing.PrivateKey()
+        let bytes = Data("release".utf8)
+        let signature = try key.signature(for: bytes)
+        try ReleaseUpdate.verify(bytes, signature: signature, key: key.publicKey)
+        #expect(throws: UpdateFailure.self) {
+            try ReleaseUpdate.verify(bytes + Data([1]), signature: signature, key: key.publicKey)
+        }
+        #expect(throws: UpdateFailure.self) {
+            try ReleaseUpdate.verify(bytes, signature: signature, key: Curve25519.Signing.PrivateKey().publicKey)
+        }
+    }
+}
+
+extension UpdateTests {
+    @Test func packagedUpdateCanBeVerifiedAndStaged() throws {
+        guard let path = ProcessInfo.processInfo.environment["DOTCHAT_SIGNED_FIXTURE"] else { return }
+        let base = URL(fileURLWithPath: path)
+        let bytes = try Data(contentsOf: base)
+        let signature = try Data(contentsOf: base.appendingPathExtension("sig"))
+        let archive = GitHubRelease.Asset(id: 1, name: "dotChat-0.1.24-macOS-arm64.zip", size: bytes.count)
+        let sig = GitHubRelease.Asset(id: 2, name: archive.name + ".sig", size: signature.count)
+        let update = ReleaseUpdate(version: "0.1.24", archive: archive, signature: sig)
+        let root = URL.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        try FileManager.default.createDirectory(at: root, withIntermediateDirectories: false)
+        defer { try? FileManager.default.removeItem(at: root) }
+        let target = root.appendingPathComponent("dotChat.app")
+        let staged = try update.stage(bytes, signature: signature, beside: target)
+        #expect(FileManager.default.fileExists(atPath: staged.appendingPathComponent("Contents/MacOS/dotChat").path))
+        #expect(!FileManager.default.fileExists(atPath: target.path))
+        let wrong = ReleaseUpdate(version: "0.1.26", archive: archive, signature: sig)
+        #expect(throws: UpdateFailure.self) { try wrong.stage(bytes, signature: signature, beside: target) }
+        print("Verified staged fixture and rejected signed version mismatch")
+    }
+}

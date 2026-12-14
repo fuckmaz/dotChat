@@ -45,6 +45,10 @@ struct DotChatApp: App {
     var body: some Scene {
         Window("dotChat", id: "chat") {
             ConversationWindow(model: model)
+                .modifier(UpdateAlerts(model: model))
+                .task(id: model.access.locked) {
+                    if !model.access.locked { await GitHubUpdates.shared.scheduledChecks(model) }
+                }
                 .preferredColorScheme(appearance == "light" ? .light : appearance == "dark" ? .dark : nil)
                 .onAppear {
                     delegate.model = model
@@ -76,6 +80,12 @@ struct DotChatApp: App {
         .defaultSize(width: 700, height: 720)
         .windowResizability(.contentMinSize)
         .commands {
+            CommandGroup(after: .appInfo) {
+                Button("Check for Updates…") {
+                    openWindow(id: "chat")
+                    Task { await GitHubUpdates.shared.check(model) }
+                }.disabled(model.isDemo || model.access.locked || GitHubUpdates.shared.busy)
+            }
             CommandGroup(replacing: .newItem) {
                 Button("Open dotChat") { openWindow(id: "chat") }.keyboardShortcut("0", modifiers: .command)
             }
