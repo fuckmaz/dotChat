@@ -303,8 +303,9 @@ delivery is uncertain.
 - **Local conversation data.** Cache and drafts live under
   `~/Library/Application Support/dotChat/`, partitioned by account, workspace,
   and room. Downloaded images are disposable cache data.
-- **Separate credential storage.** dotChat keeps access credentials in memory
-  and out of its conversation store; Codex manages the shared login.
+- **Separate credential storage.** Codex manages the shared ChatGPT login.
+  dotChat holds ChatGPT access credentials in memory. The optional GitHub
+  update token lives in macOS Keychain. Both stay out of the conversation store.
 - **Synthetic repository assets.** Screenshots and test fixtures do not contain
   personal conversations or account avatars.
 
